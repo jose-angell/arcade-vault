@@ -19,6 +19,8 @@ No test runner is configured.
 
 Usa siempre /frontend-design para hacer interfaz de usuairo
 
+`/nuevo-juego <resources/NN-x | descripción>` genera la spec para portar o crear un juego con motor y leaderboard (`.claude/skills/nuevo-juego/`). Después se ejecuta `/spec-impl`.
+
 ## Next.js version warning
 
 `package.json` pins Next 16.4.5 with React 19.3, which has breaking changes from older Next.js. `AGENTS.md` requires reading the relevant guide in `node_modules/next/dist/docs/` (`01-app`, `02-pages`, `03-architecture`, `04-community`) before writing Next.js code, and heeding deprecation notices. Don't rely on memory of older APIs.
