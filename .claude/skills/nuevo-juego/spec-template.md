@@ -1,9 +1,15 @@
+<!-- Borra este comentario al rellenar la plantilla. La forma y la calidad del documento las manda `.claude/skills/spec/template.md` (skill /spec). Esta plantilla solo añade el contenido fijo de los juegos. -->
+
 # SPEC NN — Juego <NOMBRE> jugable con leaderboard
 
 > **Estado:** borrador
 > **Depende de:** SPEC 05, SPEC 06
 > **Fecha:** <YYYY-MM-DD>
 > **Objetivo:** <Una frase: portar/crear <NOMBRE> como motor TypeScript en el CRT de `/juegos/<id>/jugar`, con HUD real y leaderboard en Supabase.>
+
+## Por qué existe
+
+<Opcional: omite esta sección si no se rompe ningún patrón. Úsala, por ejemplo, si se amplía el contrato `EngineStats` o el juego no encaja en el lienzo 4:3. Explica el porqué, no el qué.>
 
 ## Alcance
 
@@ -73,7 +79,6 @@ Convenciones del motor:
 4. Motor: crear `lib/engines/<id>.ts` cumpliendo el contrato. <Port fiel de `game.js`: instancia aislada, sin globales, clases cerradas sobre el `ctx`.>
 5. Registrar el motor en `lib/engines/index.ts`. Verificar: `/juegos/<id>/jugar` monta el canvas y el HUD de la plataforma se actualiza.
 6. Revalidar el tag `games` (o reiniciar el servidor de desarrollo) para ver la fila nueva. Verificar: guardar una puntuación y ver la fila en el salón y en `/juegos/<id>`.
-7. Verificar `npm run lint` y `npm run build`, y que los demás juegos siguen con la arena mock.
 
 ## Criterios de aceptación
 

@@ -25,9 +25,15 @@ Migraciones aplicadas:
 Motores ya registrados (ids en `lib/engines/index.ts`):
 !`grep -oE "^  [a-z0-9-]+:" lib/engines/index.ts 2>/dev/null`
 
+Skill `/spec` instalada:
+!`ls .claude/skills/spec/ 2>/dev/null || ls .agents/skills/spec/ 2>/dev/null || echo "No se encontró la skill /spec"`
+
+Configuración de specs:
+!`ls specs/.spec-config.yml 2>/dev/null || echo "No existe specs/.spec-config.yml"`
+
 ---
 
-Esta skill **no escribe código**. Produce `specs/NN-juego-<id>.md` siguiendo `spec-template.md` (mismo directorio que este archivo). La implementación se hace después con `/spec-impl`.
+Esta skill **no escribe código**. Produce `specs/NN-juego-<id>.md` siguiendo `spec-template.md` (mismo directorio que este archivo) y, antes de escribirlo, lee la skill `/spec` y toma sus reglas como referencia (Fase 4). La implementación se hace después con `/spec-impl`.
 
 Responde en el idioma del prompt inicial (normalmente español).
 
@@ -92,21 +98,59 @@ Usa `AskUserQuestion` en bloques de 3 a 5, con la opción recomendada primero. C
 
 Para en cuanto puedas responder sin asumir: qué archivos aparecen o cambian, cuáles son el primer y el último paso, y cómo se verifica.
 
-### Fase 4 — Escribir la spec
+### Fase 4 — Leer `/spec` como referencia
+
+**Antes de escribir nada**, lee la skill `/spec` con `Read`:
+
+- `.claude/skills/spec/SKILL.md` y `.claude/skills/spec/template.md`.
+- Si no existen, prueba con `.agents/skills/spec/` (el primero es un symlink al segundo).
+- Si no existe ninguna de las dos rutas, avisa al usuario de que la spec se escribirá solo con `spec-template.md` y de que `/spec` se instala con `npx skills@latest add Klerith/fernando-skills`. Después continúa.
+
+Toma de `/spec` estas reglas y aplícalas a la spec:
+
+- **Estructura y orden** de `template.md`: cabecera, "Por qué existe" (solo si se rompe un patrón o se amplía el contrato), Alcance (con "Entra" y "Fuera de alcance"), Modelo de datos, Plan de implementación, Criterios de aceptación, Decisiones, Riesgos y "Qué no entra".
+- **Reglas globales del documento:** una frase por idea, nombres concretos (rutas y cadenas exactas), sin TODOs, sin código ejecutable largo (solo fragmentos que ilustren estructuras) y markdown estándar.
+- **Plan:** pasos numerados, cada uno commiteable y que deja el sistema funcional. Si un paso pide más de 30 a 50 líneas de código, se divide. El último paso **no** es "probar todo": eso son los criterios.
+- **Criterios:** casillas booleanas y verificables. Nada de "funciona bien", "buena UX" o "sin bugs".
+- **Decisiones:** cada una con **Sí/No** y su motivo.
+- **Cierre:** sección final "Qué no entra", que repite lo que queda fuera.
+- **Fase 4 de `/spec` (guardado):**
+  - número, slug y fecha, tal como se describe en la Fase 5 de esta skill
+  - estado en borrador, con la misma palabra que usan las specs del repo
+  - comprobar que cada spec de `Depende de` existe en `specs/`
+  - sembrar `specs/.spec-config.yml` solo si falta (ver Fase 5)
+
+**Precedencia:** `/spec` manda en la forma y la calidad del documento. Esta skill manda en el contenido propio de los juegos: el bloque fijo de integración, las decisiones cerradas y los criterios base de `spec-template.md`.
+
+**No ejecutes las fases de preguntas de `/spec`.** Las preguntas ya se hicieron en la Fase 3. De `/spec` solo se toman sus reglas.
+
+### Fase 5 — Escribir la spec
 
 1. Número: el siguiente al mayor de `specs/`, con dos dígitos.
-2. Archivo: `specs/NN-juego-<id>.md`, siguiendo `spec-template.md`. Rellena todos los marcadores y no dejes ninguno sin sustituir.
-3. Cabecera: `Estado: borrador`, `Depende de: SPEC 05, SPEC 06` (comprueba que existen), y la fecha del contexto de sesión.
+2. Archivo: `specs/NN-juego-<id>.md`, siguiendo `spec-template.md` ajustada a las reglas de la Fase 4. Rellena todos los marcadores, borra el comentario HTML inicial de la plantilla y no dejes ningún `<…>` sin sustituir. Omite las secciones opcionales que no apliquen.
+3. Cabecera: estado en borrador, `Depende de: SPEC 05, SPEC 06` (comprueba que existen), y la fecha del contexto de sesión.
 4. Conserva el bloque fijo de integración de la plantilla y añade los criterios de mecánicas propios del juego, verificables y booleanos.
-5. Escríbela entera, sin pedir confirmación sección por sección. Si el archivo ya existe, pregunta.
+5. Antes de guardar, repasa la checklist de `template.md` de `/spec`: sin marcadores ni TODOs, plan sin un último paso de "probar todo", criterios booleanos, decisiones con motivo y sección "Qué no entra".
+6. Escríbela entera, sin pedir confirmación sección por sección. Si el archivo ya existe, pregunta.
+7. **Config:** si `specs/.spec-config.yml` no existe, créalo con este contenido. Si existe, no lo toques nunca.
 
-### Fase 5 — Cerrar
+   ```yaml
+   # spec workflow configuration
+   #
+   # AutoCreateBranch — controls whether /spec-impl creates the git branch automatically.
+   #   true  (default) → /spec-impl creates and switches to spec-NN-slug without asking
+   #   false           → /spec-impl asks for [y/N] confirmation before creating the branch
+   AutoCreateBranch: true
+   ```
 
-Indica la ruta creada y que está en borrador. Siguiente paso: revisarla, aprobarla y ejecutar `/spec-impl NN-juego-<id>`. **Para ahí.**
+### Fase 6 — Cerrar
+
+Indica la ruta creada y que está en borrador. Si acabas de crear `specs/.spec-config.yml`, menciona que existe y que `AutoCreateBranch` vale `true` por defecto. Siguiente paso: revisarla, aprobarla y ejecutar `/spec-impl NN-juego-<id>`. **Para ahí.**
 
 ## Reglas duras
 
-- Nunca escribas código, migraciones ni cambios en `lib/`, `app/` o `supabase/`. Solo el `.md` de la spec.
+- Nunca escribas código, migraciones ni cambios en `lib/`, `app/` o `supabase/`. Solo el `.md` de la spec y, si falta, `specs/.spec-config.yml`.
+- No escribas la spec sin haber leído antes `/spec` (Fase 4), salvo que no esté instalada.
 - `execute_sql` solo con `select`.
 - No inventes decisiones: si falta información, pregunta en la Fase 3.
 - No reabras las decisiones ya cerradas de la plantilla (motor TS con `create`/`destroy`, sin iframe, HUD doble, el modal decide el reinicio, aspecto original).
