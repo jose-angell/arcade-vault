@@ -1,6 +1,6 @@
 # SPEC 07 — Juego CAÍDA LIBRE jugable con leaderboard
 
-> **Estado:** aprobado
+> **Estado:** implementado
 > **Depende de:** SPEC 05, SPEC 06
 > **Fecha:** 2026-11-30
 > **Objetivo:** Portar `resources/03-tetris` a un motor TypeScript que se monta en el CRT de `/juegos/caida-libre/jugar`, alimenta el HUD de la plataforma y guarda puntuaciones reales en el leaderboard de Supabase.
@@ -107,33 +107,33 @@ Convenciones del motor:
 
 ## Criterios de aceptación
 
-- [ ] `npm run build` y `npm run lint` terminan sin errores.
-- [ ] La biblioteca muestra CAÍDA LIBRE en segunda posición con portada `.cover-caida-libre`, y ya no existe CAÍDA. `/juegos/caida` da 404.
-- [ ] `get_advisors` de seguridad no reporta avisos nuevos tras la migración.
-- [ ] En `/juegos/caida-libre/jugar` el CRT muestra el juego en canvas con el mismo aspecto y mecánicas que `resources/03-tetris`.
-- [ ] El tablero tiene 10 columnas por 20 filas y aparecen las 8 piezas, incluida la tuerca hueca gris.
-- [ ] ↑ y `X` rotan la pieza en sentido horario y la pieza se desplaza hasta 2 columnas si choca con la pared.
-- [ ] Mantener ◀, ▶ o ▼ mueve la pieza una vez al pulsar, empieza a repetir a los 170 ms y sigue cada 50 ms, tanto con teclado como con la botonera táctil.
-- [ ] Espacio deja caer la pieza al instante y suma 2 puntos por celda recorrida. ▼ suma 1 punto por fila.
-- [ ] La pieza fantasma se dibuja al 20 % en la posición final de la pieza actual.
-- [ ] Limpiar 1, 2, 3 y 4 líneas suma 100, 300, 500 y 800 puntos multiplicados por el nivel.
-- [ ] El nivel sube cada 10 líneas y el intervalo de caída sigue `max(100, 1000 - (level - 1) * 90)` ms.
-- [ ] El panel del canvas muestra SCORE, LINES, LEVEL y NEXT, y NEXT coincide con la pieza que aparece a continuación.
-- [ ] El canvas es nítido con `devicePixelRatio` 2 y llena el `.crt-screen` sin deformarse.
-- [ ] El HUD de la plataforma muestra Puntuación igual al SCORE del canvas, Vidas `♥` y Nivel con dos dígitos (`01`).
-- [ ] Al colisionar la pieza recién generada, el canvas dibuja GAME OVER y se abre el modal con la misma puntuación final.
-- [ ] PAUSA congela el juego y REANUDAR continúa sin saltos. `P` y `Esc` hacen lo mismo.
-- [ ] Cambiar de pestaña o de ventana pausa el juego automáticamente.
-- [ ] FIN abre el modal con la puntuación actual y el juego deja de responder a teclas.
-- [ ] JUGAR DE NUEVO empieza una partida con 0 puntos, 0 líneas y nivel 01.
-- [ ] Escribir en el input de iniciales del modal no mueve ni rota la pieza.
-- [ ] Las flechas y Espacio no hacen scroll de la página mientras se juega.
-- [ ] Con emulación táctil aparece la botonera ◀ ▶ ↻ ▼ CAÍDA y funciona. En escritorio no aparece. La leyenda se ve bajo el CRT.
-- [ ] Al salir con SALIR y volver a entrar hay una sola instancia, también en dev con Strict Mode, y sin errores en consola.
-- [ ] Guardar con iniciales `TEST_01` muestra ▸ PUNTUACIÓN GUARDADA_ y la fila aparece en el salón y en `/juegos/caida-libre` sin reiniciar el servidor.
-- [ ] Tras guardar, el récord y las partidas de CAÍDA LIBRE en la tarjeta y el detalle reflejan la nueva fila.
-- [ ] Los demás juegos mock (p. ej. `/juegos/serpentina/jugar`) siguen con la arena mock y el guardado simulado.
-- [ ] La consola no muestra errores de hidratación en `/juegos/caida-libre/jugar`.
+- [x] `npm run build` y `npm run lint` terminan sin errores.
+- [x] La biblioteca muestra CAÍDA LIBRE en segunda posición con portada `.cover-caida-libre`, y ya no existe CAÍDA. `/juegos/caida` da 404.
+- [x] `get_advisors` de seguridad no reporta avisos nuevos tras la migración.
+- [x] En `/juegos/caida-libre/jugar` el CRT muestra el juego en canvas con el mismo aspecto y mecánicas que `resources/03-tetris`.
+- [x] El tablero tiene 10 columnas por 20 filas y aparecen las 8 piezas, incluida la tuerca hueca gris.
+- [x] ↑ y `X` rotan la pieza en sentido horario y la pieza se desplaza hasta 2 columnas si choca con la pared.
+- [x] Mantener ◀, ▶ o ▼ mueve la pieza una vez al pulsar, empieza a repetir a los 170 ms y sigue cada 50 ms, tanto con teclado como con la botonera táctil.
+- [x] Espacio deja caer la pieza al instante y suma 2 puntos por celda recorrida. ▼ suma 1 punto por fila.
+- [x] La pieza fantasma se dibuja al 20 % en la posición final de la pieza actual.
+- [x] Limpiar 1, 2, 3 y 4 líneas suma 100, 300, 500 y 800 puntos multiplicados por el nivel.
+- [x] El nivel sube cada 10 líneas y el intervalo de caída sigue `max(100, 1000 - (level - 1) * 90)` ms.
+- [x] El panel del canvas muestra SCORE, LINES, LEVEL y NEXT, y NEXT coincide con la pieza que aparece a continuación.
+- [x] El canvas es nítido con `devicePixelRatio` 2 y llena el `.crt-screen` sin deformarse.
+- [x] El HUD de la plataforma muestra Puntuación igual al SCORE del canvas, Vidas `♥` y Nivel con dos dígitos (`01`).
+- [x] Al colisionar la pieza recién generada, el canvas dibuja GAME OVER y se abre el modal con la misma puntuación final.
+- [x] PAUSA congela el juego y REANUDAR continúa sin saltos. `P` y `Esc` hacen lo mismo.
+- [x] Cambiar de pestaña o de ventana pausa el juego automáticamente.
+- [x] FIN abre el modal con la puntuación actual y el juego deja de responder a teclas.
+- [x] JUGAR DE NUEVO empieza una partida con 0 puntos, 0 líneas y nivel 01.
+- [x] Escribir en el input de iniciales del modal no mueve ni rota la pieza.
+- [x] Las flechas y Espacio no hacen scroll de la página mientras se juega.
+- [x] Con emulación táctil aparece la botonera ◀ ▶ ↻ ▼ CAÍDA y funciona. En escritorio no aparece. La leyenda se ve bajo el CRT.
+- [x] Al salir con SALIR y volver a entrar hay una sola instancia, también en dev con Strict Mode, y sin errores en consola.
+- [x] Guardar con iniciales `TEST_01` muestra ▸ PUNTUACIÓN GUARDADA_ y la fila aparece en el salón y en `/juegos/caida-libre` sin reiniciar el servidor.
+- [x] Tras guardar, el récord y las partidas de CAÍDA LIBRE en la tarjeta y el detalle reflejan la nueva fila.
+- [x] Los demás juegos mock (p. ej. `/juegos/serpentina/jugar`) siguen con la arena mock y el guardado simulado.
+- [x] La consola no muestra errores de hidratación en `/juegos/caida-libre/jugar`.
 
 ## Decisiones
 
