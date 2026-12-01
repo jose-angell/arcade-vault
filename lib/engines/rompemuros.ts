@@ -14,6 +14,7 @@ const PADDLE_SPEED = 400;
 const BASE_BALL_VX = 200;
 const BASE_BALL_VY = -300;
 const START_LIVES = 3;
+const POINTS_PER_BLOCK = 10;
 const MAX_SCORE = 10_000_000;
 interface Block {
   x: number;
@@ -182,6 +183,36 @@ export function createRompemurosGame(canvas: HTMLCanvasElement, cb: EngineCallba
       ball.y = paddle.y - ball.h;
       ball.vy = -Math.abs(ball.vy);
     }
+    // Colisión AABB con como máximo un bloque por frame; invierte vy.
+    for (const block of blocks) {
+      if (!block.alive || !collideAABB(block)) continue;
+      block.alive = false;
+      score = Math.min(score + POINTS_PER_BLOCK, MAX_SCORE);
+      ball.vy = -ball.vy;
+      if (blocks.every((b) => !b.alive)) {
+        if (level < LEVELS.length) loadLevel(level + 1);
+        else state = "win";
+      }
+      break;
+    }
+    // Pelota perdida: resta una vida y sale de nuevo desde la paleta.
+    if (ball.y > H) {
+      lives--;
+      if (lives <= 0) {
+        lives = 0;
+        state = "gameover";
+      } else {
+        placeBallOnPaddle();
+      }
+    }
+  }
+  function collideAABB(block: Block) {
+    return (
+      ball.x < block.x + block.w &&
+      ball.x + ball.w > block.x &&
+      ball.y < block.y + block.h &&
+      ball.y + ball.h > block.y
+    );
   }
   // ── Loop principal ────────────────────────────────────────────────────────
   function loop(ts: number) {
