@@ -10,6 +10,7 @@ const BLOCK_W = 64;
 const BLOCK_H = 24;
 const BLOCKS_ORIGIN_X = (W - BLOCK_COLS * BLOCK_W) / 2;
 const BLOCKS_ORIGIN_Y = 80;
+const PADDLE_SPEED = 400;
 const BASE_BALL_VX = 200;
 const BASE_BALL_VY = -300;
 const START_LIVES = 3;
@@ -35,9 +36,11 @@ export function createRompemurosGame(canvas: HTMLCanvasElement, cb: EngineCallba
   let lives = START_LIVES;
   let level = 1;
   let state: GameState = "playing";
+  let paused = false;
   let destroyed = false;
   let gameOverNotified = false;
   let rafId = 0;
+  let lastTime: number | null = null;
   let lastStats: { score: number; lives: number; level: number } | null = null;
   function emitStats() {
     const s = Math.min(score, MAX_SCORE);
@@ -114,40 +117,129 @@ export function createRompemurosGame(canvas: HTMLCanvasElement, cb: EngineCallba
     drawRect(SPRITES.paddle, paddle.x, paddle.y, paddle.w, paddle.h);
     drawRect(SPRITES.ball, ball.x, ball.y, ball.w, ball.h);
   }
+  // ── Entrada ───────────────────────────────────────────────────────────────
+  const keys: Record<string, boolean> = { ArrowLeft: false, ArrowRight: false };
+  const isActive = () => !paused && state === "playing";
+  function clearInput() {
+    for (const k of Object.keys(keys)) keys[k] = false;
+  }
+  // Teclado y botonera táctil entran por aquí, así se comportan igual.
+  function keyChange(code: string, down: boolean) {
+    if (!(code in keys)) return;
+    if (!down) {
+      keys[code] = false;
+      return;
+    }
+    if (!isActive()) return;
+    keys[code] = true;
+  }
+  function isTypingTarget(t: EventTarget | null) {
+    return t instanceof HTMLElement && (t.tagName === "INPUT" || t.tagName === "TEXTAREA");
+  }
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (isTypingTarget(e.target)) return;
+    if (e.code in keys && isActive()) e.preventDefault();
+    keyChange(e.code, true);
+  };
+  // El keyup siempre suelta la tecla, aunque el foco haya pasado a un input.
+  const onKeyUp = (e: KeyboardEvent) => keyChange(e.code, false);
+  // El ratón se mapea a la X lógica con el rect del canvas, así funciona con
+  // cualquier tamaño del CRT y con cualquier devicePixelRatio.
+  const onMouseMove = (e: MouseEvent) => {
+    if (!isActive()) return;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width === 0) return;
+    const mouseX = ((e.clientX - rect.left) * W) / rect.width;
+    paddle.x = Math.max(0, Math.min(W - paddle.w, mouseX - paddle.w / 2));
+  };
+  // ── Actualización ─────────────────────────────────────────────────────────
+  function update(dt: number) {
+    if (keys.ArrowLeft) paddle.x = Math.max(0, paddle.x - PADDLE_SPEED * dt);
+    if (keys.ArrowRight) paddle.x = Math.min(W - paddle.w, paddle.x + PADDLE_SPEED * dt);
+    ball.x += ball.vx * dt;
+    ball.y += ball.vy * dt;
+    // Rebotes en las paredes izquierda, derecha y superior.
+    if (ball.x <= 0) {
+      ball.x = 0;
+      ball.vx = Math.abs(ball.vx);
+    }
+    if (ball.x + ball.w >= W) {
+      ball.x = W - ball.w;
+      ball.vx = -Math.abs(ball.vx);
+    }
+    if (ball.y <= 0) {
+      ball.y = 0;
+      ball.vy = Math.abs(ball.vy);
+    }
+    // Rebote en la paleta: solo invierte vy, sin ángulo.
+    if (
+      ball.vy > 0 &&
+      ball.x + ball.w > paddle.x &&
+      ball.x < paddle.x + paddle.w &&
+      ball.y + ball.h >= paddle.y &&
+      ball.y + ball.h <= paddle.y + paddle.h + 8
+    ) {
+      ball.y = paddle.y - ball.h;
+      ball.vy = -Math.abs(ball.vy);
+    }
+  }
   // ── Loop principal ────────────────────────────────────────────────────────
-  function loop() {
+  function loop(ts: number) {
     if (destroyed) return;
+    const dt = lastTime === null ? 0 : Math.min(ts - lastTime, 50) / 1000;
+    lastTime = ts;
+    if (isActive()) update(dt);
     draw();
     emitStats();
-    if (state !== "playing") notifyGameOver();
+    if (state !== "playing") {
+      clearInput();
+      notifyGameOver();
+    }
     rafId = requestAnimationFrame(loop);
   }
   // ── API pública ───────────────────────────────────────────────────────────
+  window.addEventListener("keydown", onKeyDown);
+  window.addEventListener("keyup", onKeyUp);
+  canvas.addEventListener("mousemove", onMouseMove);
   initGame();
   emitStats();
   rafId = requestAnimationFrame(loop);
   return {
     pause() {
-      // El estado de pausa llega con la física (paso 7).
+      if (paused) return;
+      paused = true;
+      clearInput();
     },
     resume() {
-      // Ver pause().
+      if (!paused) return;
+      paused = false;
+      lastTime = null; // evita un dt gigante tras la pausa
+      clearInput();
     },
     restart() {
+      clearInput();
       initGame();
+      paused = false;
+      lastTime = null;
       emitStats();
     },
     end() {
       if (state !== "playing") return;
       state = "gameover";
+      paused = false;
+      clearInput();
       notifyGameOver();
     },
-    setKey() {
-      // La entrada llega en el paso 7.
+    setKey(code: string, down: boolean) {
+      keyChange(code, down);
     },
     destroy() {
       destroyed = true;
       cancelAnimationFrame(rafId);
+      clearInput();
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      canvas.removeEventListener("mousemove", onMouseMove);
       sheet.onload = null;
     },
   };
