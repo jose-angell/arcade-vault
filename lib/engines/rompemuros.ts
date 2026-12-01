@@ -1,0 +1,154 @@
+import type { EngineCallbacks, GameEngine } from "./types";
+import { LEVELS, SPRITES, type BlockColor } from "./rompemuros-data";
+// Port de resources/04-arkanoid/game.js. Sin globales: todo el estado vive
+// dentro de cada instancia creada por createRompemurosGame.
+const W = 800;
+const H = 600;
+const SPRITESHEET_URL = "/games/rompemuros/spritesheet-breakout.png";
+const BLOCK_COLS = 10;
+const BLOCK_W = 64;
+const BLOCK_H = 24;
+const BLOCKS_ORIGIN_X = (W - BLOCK_COLS * BLOCK_W) / 2;
+const BLOCKS_ORIGIN_Y = 80;
+const BASE_BALL_VX = 200;
+const BASE_BALL_VY = -300;
+const START_LIVES = 3;
+const MAX_SCORE = 10_000_000;
+interface Block {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  color: BlockColor;
+  alive: boolean;
+}
+type GameState = "playing" | "gameover" | "win";
+export function createRompemurosGame(canvas: HTMLCanvasElement, cb: EngineCallbacks): GameEngine {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas 2D no disponible");
+  const g: CanvasRenderingContext2D = ctx;
+  // ── Estado del juego ──────────────────────────────────────────────────────
+  const paddle = { x: 0, y: 560, w: 81, h: 14 };
+  const ball = { x: 0, y: 0, w: 16, h: 16, vx: BASE_BALL_VX, vy: BASE_BALL_VY };
+  let blocks: Block[] = [];
+  let score = 0;
+  let lives = START_LIVES;
+  let level = 1;
+  let state: GameState = "playing";
+  let destroyed = false;
+  let gameOverNotified = false;
+  let rafId = 0;
+  let lastStats: { score: number; lives: number; level: number } | null = null;
+  function emitStats() {
+    const s = Math.min(score, MAX_SCORE);
+    if (
+      lastStats &&
+      lastStats.score === s &&
+      lastStats.lives === lives &&
+      lastStats.level === level
+    )
+      return;
+    lastStats = { score: s, lives, level };
+    cb.onStats({ score: s, lives, level });
+  }
+  function notifyGameOver() {
+    if (gameOverNotified) return;
+    gameOverNotified = true;
+    cb.onGameOver(Math.min(score, MAX_SCORE));
+  }
+  // ── Spritesheet ───────────────────────────────────────────────────────────
+  // Hasta que carga solo se dibuja el fondo negro.
+  const sheet = new Image();
+  let sheetLoaded = false;
+  sheet.onload = () => {
+    sheetLoaded = true;
+  };
+  sheet.src = SPRITESHEET_URL;
+  // ── Niveles ───────────────────────────────────────────────────────────────
+  function placeBallOnPaddle() {
+    const speed = LEVELS[level - 1].speed;
+    ball.x = paddle.x + (paddle.w - ball.w) / 2;
+    ball.y = paddle.y - ball.h;
+    ball.vx = BASE_BALL_VX * speed;
+    ball.vy = BASE_BALL_VY * speed;
+  }
+  function loadLevel(n: number) {
+    level = n;
+    blocks = LEVELS[n - 1].blocks.map((b) => ({
+      x: BLOCKS_ORIGIN_X + b.col * BLOCK_W,
+      y: BLOCKS_ORIGIN_Y + b.row * BLOCK_H,
+      w: BLOCK_W,
+      h: BLOCK_H,
+      color: b.color,
+      alive: true,
+    }));
+    placeBallOnPaddle();
+  }
+  function initGame() {
+    score = 0;
+    lives = START_LIVES;
+    state = "playing";
+    gameOverNotified = false;
+    paddle.x = (W - paddle.w) / 2;
+    loadLevel(1);
+  }
+  // ── Dibujo ────────────────────────────────────────────────────────────────
+  function drawRect(
+    r: { sx: number; sy: number; sw: number; sh: number },
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+  ) {
+    g.drawImage(sheet, r.sx, r.sy, r.sw, r.sh, x, y, w, h);
+  }
+  function draw() {
+    // Lienzo lógico 800×600 a escala 1:1; el bitmap real (× DPR) lo fija el
+    // componente, aquí solo se ajusta la escala.
+    g.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+    g.fillStyle = "#000";
+    g.fillRect(0, 0, W, H);
+    if (!sheetLoaded) return;
+    for (const block of blocks)
+      if (block.alive) drawRect(SPRITES.blocks[block.color], block.x, block.y, block.w, block.h);
+    drawRect(SPRITES.paddle, paddle.x, paddle.y, paddle.w, paddle.h);
+    drawRect(SPRITES.ball, ball.x, ball.y, ball.w, ball.h);
+  }
+  // ── Loop principal ────────────────────────────────────────────────────────
+  function loop() {
+    if (destroyed) return;
+    draw();
+    emitStats();
+    if (state !== "playing") notifyGameOver();
+    rafId = requestAnimationFrame(loop);
+  }
+  // ── API pública ───────────────────────────────────────────────────────────
+  initGame();
+  emitStats();
+  rafId = requestAnimationFrame(loop);
+  return {
+    pause() {
+      // El estado de pausa llega con la física (paso 7).
+    },
+    resume() {
+      // Ver pause().
+    },
+    restart() {
+      initGame();
+      emitStats();
+    },
+    end() {
+      if (state !== "playing") return;
+      state = "gameover";
+      notifyGameOver();
+    },
+    setKey() {
+      // La entrada llega en el paso 7.
+    },
+    destroy() {
+      destroyed = true;
+      cancelAnimationFrame(rafId);
+      sheet.onload = null;
+    },
+  };
+}
