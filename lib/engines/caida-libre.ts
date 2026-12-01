@@ -64,6 +64,12 @@ const PIECES: number[][][] = [
   ], // N (tuerca)
 ];
 const KICKS = [0, -1, 1, -2, 2];
+// Autorepeat de ◀ ▶ ▼: primera acción al pulsar, repetición a los 170 ms y
+// luego cada 50 ms. Rotar y caída actúan una sola vez por pulsación.
+const REPEAT_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowDown"]);
+const REPEAT_DELAY = 170;
+const REPEAT_RATE = 50;
+const GAME_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"]);
 const dropIntervalFor = (level: number) => Math.max(100, 1000 - (level - 1) * 90);
 interface Piece {
   type: number;
@@ -139,7 +145,7 @@ export function createCaidaLibreGame(canvas: HTMLCanvasElement, cb: EngineCallba
       for (let c = 0; c < current.shape[r].length; c++)
         if (current.shape[r][c]) board[current.y + r][current.x + c] = current.shape[r][c];
   }
-  // Rotación horaria con kicks. La entrada que la invoca llega en el Paso 5.
+  // Rotación horaria con kicks.
   function tryRotate() {
     const rotated = rotateCW(current.shape);
     for (const kick of KICKS) {
@@ -159,6 +165,98 @@ export function createCaidaLibreGame(canvas: HTMLCanvasElement, cb: EngineCallba
     merge();
     spawn();
   }
+  function ghostY(): number {
+    let gy = current.y;
+    while (!collide(current.shape, current.x, gy + 1)) gy++;
+    return gy;
+  }
+  function move(dx: number) {
+    if (!collide(current.shape, current.x + dx, current.y)) current.x += dx;
+  }
+  // Bajada suave: +1 punto por fila; si no puede bajar, fija la pieza.
+  function softDrop() {
+    if (!collide(current.shape, current.x, current.y + 1)) {
+      current.y++;
+      score += 1;
+    } else {
+      lockPiece();
+    }
+  }
+  // Caída instantánea: +2 puntos por celda recorrida.
+  function hardDrop() {
+    const gy = ghostY();
+    score += (gy - current.y) * 2;
+    current.y = gy;
+    lockPiece();
+  }
+  // ── Entrada ───────────────────────────────────────────────────────────────
+  const keys: Record<string, boolean> = {};
+  const repeatDelays: Record<string, ReturnType<typeof setTimeout>> = {};
+  const repeatTimers: Record<string, ReturnType<typeof setInterval>> = {};
+  // Función aparte: TypeScript no ve que lockPiece() cambia `state` dentro de act().
+  const isGameOver = () => state === "gameover";
+  function act(code: string) {
+    if (paused || state === "gameover") return;
+    switch (code) {
+      case "ArrowLeft":
+        move(-1);
+        break;
+      case "ArrowRight":
+        move(1);
+        break;
+      case "ArrowDown":
+        softDrop();
+        break;
+      case "ArrowUp":
+      case "KeyX":
+        tryRotate();
+        break;
+      case "Space":
+        hardDrop();
+        break;
+    }
+    // Si la acción hizo aparecer una pieza que choca, la partida terminó.
+    if (isGameOver()) clearInput();
+  }
+  function stopRepeat(code: string) {
+    clearTimeout(repeatDelays[code]);
+    clearInterval(repeatTimers[code]);
+    delete repeatDelays[code];
+    delete repeatTimers[code];
+  }
+  function clearInput() {
+    for (const k of Object.keys(keys)) {
+      keys[k] = false;
+      stopRepeat(k);
+    }
+  }
+  // Teclado y botonera táctil entran por aquí, así se comportan igual.
+  function keyChange(code: string, down: boolean) {
+    if (!down) {
+      keys[code] = false;
+      stopRepeat(code);
+      return;
+    }
+    if (paused || state === "gameover" || keys[code]) return;
+    keys[code] = true;
+    act(code);
+    if (REPEAT_KEYS.has(code) && keys[code]) {
+      repeatDelays[code] = setTimeout(() => {
+        repeatTimers[code] = setInterval(() => act(code), REPEAT_RATE);
+      }, REPEAT_DELAY);
+    }
+  }
+  function isTypingTarget(t: EventTarget | null) {
+    return t instanceof HTMLElement && (t.tagName === "INPUT" || t.tagName === "TEXTAREA");
+  }
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (isTypingTarget(e.target)) return;
+    if (GAME_KEYS.has(e.code) && !paused && state !== "gameover") e.preventDefault();
+    if (e.repeat) return; // el autorepeat lo gestiona el motor
+    keyChange(e.code, true);
+  };
+  // El keyup siempre suelta la tecla, aunque el foco haya pasado a un input.
+  const onKeyUp = (e: KeyboardEvent) => keyChange(e.code, false);
   function initGame() {
     board = Array.from({ length: ROWS }, () => new Array<number>(COLS).fill(0));
     score = 0;
@@ -229,10 +327,15 @@ export function createCaidaLibreGame(canvas: HTMLCanvasElement, cb: EngineCallba
     if (!paused && state === "playing") update(dt);
     draw();
     emitStats();
-    if (state === "gameover") notifyGameOver();
+    if (state === "gameover") {
+      clearInput(); // la caída por intervalo también puede terminar la partida
+      notifyGameOver();
+    }
     rafId = requestAnimationFrame(loop);
   }
   // ── API pública ───────────────────────────────────────────────────────────
+  window.addEventListener("keydown", onKeyDown);
+  window.addEventListener("keyup", onKeyUp);
   initGame();
   emitStats();
   rafId = requestAnimationFrame(loop);
@@ -240,13 +343,16 @@ export function createCaidaLibreGame(canvas: HTMLCanvasElement, cb: EngineCallba
     pause() {
       if (paused) return;
       paused = true;
+      clearInput();
     },
     resume() {
       if (!paused) return;
       paused = false;
       lastTime = null; // evita un dt gigante tras la pausa
+      clearInput();
     },
     restart() {
+      clearInput();
       initGame();
       paused = false;
       lastTime = null;
@@ -256,17 +362,18 @@ export function createCaidaLibreGame(canvas: HTMLCanvasElement, cb: EngineCallba
       if (state === "gameover") return;
       state = "gameover";
       paused = false;
+      clearInput();
       notifyGameOver();
     },
     setKey(code: string, down: boolean) {
-      // Provisional: el Paso 5 lo sustituye por la entrada completa (teclado,
-      // autorepeat, caída). Por ahora solo permite rotar desde la botonera.
-      if (paused || state === "gameover") return;
-      if (down && (code === "ArrowUp" || code === "KeyX")) tryRotate();
+      keyChange(code, down);
     },
     destroy() {
       destroyed = true;
       cancelAnimationFrame(rafId);
+      clearInput();
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
     },
   };
 }
