@@ -1,4 +1,5 @@
 import { createAsteroidsGame } from "./asteroids";
+import { createCaidaLibreGame } from "./caida-libre";
 import type { EngineEntry } from "./types";
 export const ENGINES: Partial<Record<string, EngineEntry>> = {
   asteroides: {
@@ -8,6 +9,16 @@ export const ENGINES: Partial<Record<string, EngineEntry>> = {
       { label: "▶", code: "ArrowRight", legend: "→ ROTAR" },
       { label: "▲", code: "ArrowUp", legend: "↑ PROPULSAR" },
       { label: "FUEGO", code: "Space", legend: "ESPACIO DISPARAR" },
+    ],
+  },
+  "caida-libre": {
+    create: createCaidaLibreGame,
+    controls: [
+      { label: "◀", code: "ArrowLeft", legend: "←" },
+      { label: "▶", code: "ArrowRight", legend: "→ MOVER" },
+      { label: "↻", code: "ArrowUp", legend: "↑ ROTAR" },
+      { label: "▼", code: "ArrowDown", legend: "↓ BAJAR" },
+      { label: "CAÍDA", code: "Space", legend: "ESPACIO CAÍDA" },
     ],
   },
 };
