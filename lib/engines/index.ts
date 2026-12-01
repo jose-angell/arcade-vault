@@ -1,5 +1,6 @@
 import { createAsteroidsGame } from "./asteroids";
 import { createCaidaLibreGame } from "./caida-libre";
+import { createRompemurosGame } from "./rompemuros";
 import type { EngineEntry } from "./types";
 export const ENGINES: Partial<Record<string, EngineEntry>> = {
   asteroides: {
@@ -9,6 +10,13 @@ export const ENGINES: Partial<Record<string, EngineEntry>> = {
       { label: "▶", code: "ArrowRight", legend: "→ ROTAR" },
       { label: "▲", code: "ArrowUp", legend: "↑ PROPULSAR" },
       { label: "FUEGO", code: "Space", legend: "ESPACIO DISPARAR" },
+    ],
+  },
+  rompemuros: {
+    create: createRompemurosGame,
+    controls: [
+      { label: "◀", code: "ArrowLeft", legend: "← → / RATÓN" },
+      { label: "▶", code: "ArrowRight", legend: "MOVER" },
     ],
   },
   "caida-libre": {
