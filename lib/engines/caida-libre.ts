@@ -70,6 +70,7 @@ const REPEAT_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowDown"]);
 const REPEAT_DELAY = 170;
 const REPEAT_RATE = 50;
 const GAME_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"]);
+const LINE_SCORES = [0, 100, 300, 500, 800]; // × nivel
 const dropIntervalFor = (level: number) => Math.max(100, 1000 - (level - 1) * 90);
 interface Piece {
   type: number;
@@ -100,6 +101,7 @@ export function createCaidaLibreGame(canvas: HTMLCanvasElement, cb: EngineCallba
   let current: Piece = randomPiece();
   let next: Piece = randomPiece();
   let score = 0;
+  let lines = 0;
   const lives = 1; // Tetris no tiene vidas: fijo para el contrato EngineStats
   let level = 1;
   let state: GameState = "playing";
@@ -161,8 +163,29 @@ export function createCaidaLibreGame(canvas: HTMLCanvasElement, cb: EngineCallba
     next = randomPiece();
     if (collide(current.shape, current.x, current.y)) state = "gameover";
   }
+  // El score se limita en origen para respetar el rango del CHECK de `scores`.
+  function addScore(points: number) {
+    score = Math.min(score + points, MAX_SCORE);
+  }
+  function clearLines() {
+    let cleared = 0;
+    for (let r = ROWS - 1; r >= 0; r--) {
+      if (board[r].every((v) => v !== 0)) {
+        board.splice(r, 1);
+        board.unshift(new Array<number>(COLS).fill(0));
+        cleared++;
+        r++; // la fila que bajó ocupa el mismo índice: se revisa otra vez
+      }
+    }
+    if (cleared) {
+      lines += cleared;
+      addScore((LINE_SCORES[cleared] || 0) * level);
+      level = Math.floor(lines / 10) + 1; // el intervalo de caída lo deriva update()
+    }
+  }
   function lockPiece() {
     merge();
+    clearLines();
     spawn();
   }
   function ghostY(): number {
@@ -177,7 +200,7 @@ export function createCaidaLibreGame(canvas: HTMLCanvasElement, cb: EngineCallba
   function softDrop() {
     if (!collide(current.shape, current.x, current.y + 1)) {
       current.y++;
-      score += 1;
+      addScore(1);
     } else {
       lockPiece();
     }
@@ -185,7 +208,7 @@ export function createCaidaLibreGame(canvas: HTMLCanvasElement, cb: EngineCallba
   // Caída instantánea: +2 puntos por celda recorrida.
   function hardDrop() {
     const gy = ghostY();
-    score += (gy - current.y) * 2;
+    addScore((gy - current.y) * 2);
     current.y = gy;
     lockPiece();
   }
@@ -260,6 +283,7 @@ export function createCaidaLibreGame(canvas: HTMLCanvasElement, cb: EngineCallba
   function initGame() {
     board = Array.from({ length: ROWS }, () => new Array<number>(COLS).fill(0));
     score = 0;
+    lines = 0;
     level = 1;
     state = "playing";
     gameOverNotified = false;
