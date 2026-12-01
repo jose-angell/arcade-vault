@@ -22,6 +22,8 @@ const PADDLE_SPEED = 400;
 const BASE_BALL_VX = 200;
 const BASE_BALL_VY = -300;
 const START_LIVES = 3;
+const HUD_BALL_SIZE = 16;
+const HUD_BALL_GAP = 4;
 const POINTS_PER_BLOCK = 10;
 const MAX_SCORE = 10_000_000;
 interface Block {
@@ -158,6 +160,34 @@ export function createRompemurosGame(canvas: HTMLCanvasElement, cb: EngineCallba
     }
     drawRect(SPRITES.paddle, paddle.x, paddle.y, paddle.w, paddle.h);
     drawRect(SPRITES.ball, ball.x, ball.y, ball.w, ball.h);
+    if (state === "playing") drawHud();
+    else drawEndOverlay(state === "win");
+  }
+  // HUD del original: Score a la izquierda, Nivel en el centro y una pelota por vida.
+  function drawHud() {
+    g.fillStyle = "#fff";
+    g.font = "bold 18px monospace";
+    g.textBaseline = "top";
+    g.textAlign = "left";
+    g.fillText(`Score: ${score}`, 10, 10);
+    g.textAlign = "center";
+    g.fillText(`Nivel: ${level}`, W / 2, 10);
+    for (let i = 0; i < lives; i++) {
+      const bx = W - 10 - (lives - i) * (HUD_BALL_SIZE + HUD_BALL_GAP);
+      drawRect(SPRITES.ball, bx, 10, HUD_BALL_SIZE, HUD_BALL_SIZE);
+    }
+  }
+  // La victoria usa una fuente más pequeña para que el texto quepa en 800 px.
+  function drawEndOverlay(won: boolean) {
+    g.fillStyle = "rgba(0, 0, 0, 0.6)";
+    g.fillRect(0, 0, W, H);
+    g.fillStyle = "#fff";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.font = `bold ${won ? 44 : 64}px monospace`;
+    g.fillText(won ? "¡COMPLETASTE EL JUEGO!" : "GAME OVER", W / 2, H / 2 - 30);
+    g.font = "bold 24px monospace";
+    g.fillText(`PUNTAJE: ${Math.min(score, MAX_SCORE)}`, W / 2, H / 2 + 30);
   }
   // ── Entrada ───────────────────────────────────────────────────────────────
   const keys: Record<string, boolean> = { ArrowLeft: false, ArrowRight: false };
