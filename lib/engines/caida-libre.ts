@@ -8,6 +8,9 @@ const ROWS = 20;
 const BLOCK = 30;
 const BOARD_X = 150; // tablero 300×600 a escala 1:1, centrado con el panel
 const BOARD_Y = 0;
+const PANEL_X = 480; // panel de 170 px de ancho a la derecha del tablero
+const NEXT_Y = 243;
+const NEXT_BOX = 120;
 const MAX_SCORE = 10_000_000;
 const COLORS: (string | null)[] = [
   null,
@@ -292,13 +295,22 @@ export function createCaidaLibreGame(canvas: HTMLCanvasElement, cb: EngineCallba
     spawn();
   }
   // ── Dibujo ────────────────────────────────────────────────────────────────
-  function drawBlock(x: number, y: number, colorIndex: number, alpha = 1) {
+  // Bloque con su celda en (ox + x·BLOCK, oy + y·BLOCK): sirve para el tablero
+  // y para la caja NEXT.
+  function drawBlock(
+    x: number,
+    y: number,
+    colorIndex: number,
+    alpha = 1,
+    ox = BOARD_X,
+    oy = BOARD_Y,
+  ) {
     if (!colorIndex) return;
     g.globalAlpha = alpha;
     g.fillStyle = COLORS[colorIndex] as string;
-    g.fillRect(BOARD_X + x * BLOCK + 1, BOARD_Y + y * BLOCK + 1, BLOCK - 2, BLOCK - 2);
+    g.fillRect(ox + x * BLOCK + 1, oy + y * BLOCK + 1, BLOCK - 2, BLOCK - 2);
     g.fillStyle = "rgba(255,255,255,0.12)";
-    g.fillRect(BOARD_X + x * BLOCK + 1, BOARD_Y + y * BLOCK + 1, BLOCK - 2, 4);
+    g.fillRect(ox + x * BLOCK + 1, oy + y * BLOCK + 1, BLOCK - 2, 4);
     g.globalAlpha = 1;
   }
   function drawGrid() {
@@ -330,9 +342,66 @@ export function createCaidaLibreGame(canvas: HTMLCanvasElement, cb: EngineCallba
     g.strokeRect(BOARD_X, BOARD_Y, COLS * BLOCK, ROWS * BLOCK);
     drawGrid();
     for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) drawBlock(c, r, board[r][c]);
+    // Pieza fantasma al 20 % en la posición final de la pieza actual.
+    if (state === "playing") {
+      const gy = ghostY();
+      for (let r = 0; r < current.shape.length; r++)
+        for (let c = 0; c < current.shape[r].length; c++)
+          drawBlock(current.x + c, gy + r, current.shape[r][c], 0.2);
+    }
     for (let r = 0; r < current.shape.length; r++)
       for (let c = 0; c < current.shape[r].length; c++)
         drawBlock(current.x + c, current.y + r, current.shape[r][c]);
+    drawPanel();
+    if (state === "gameover") drawGameOver();
+  }
+  // Panel lateral dibujado en el canvas: SCORE, LINES, LEVEL y NEXT.
+  function drawPanel() {
+    g.textAlign = "left";
+    g.textBaseline = "alphabetic";
+    const stat = (label: string, value: string, y: number) => {
+      g.fillStyle = "#555570";
+      g.font = "600 10px monospace";
+      g.letterSpacing = "2px";
+      g.fillText(label, PANEL_X, y);
+      g.fillStyle = "#7aa2f7";
+      g.font = "bold 26px monospace";
+      g.letterSpacing = "1px";
+      g.fillText(value, PANEL_X, y + 32);
+    };
+    stat("SCORE", Math.min(score, MAX_SCORE).toLocaleString(), 18);
+    stat("LINES", lines.toLocaleString(), 89);
+    stat("LEVEL", String(level), 160);
+    g.fillStyle = "#555570";
+    g.font = "600 10px monospace";
+    g.letterSpacing = "2px";
+    g.fillText("NEXT", PANEL_X, 231);
+    g.letterSpacing = "0px";
+    g.fillStyle = "#1a1a25";
+    g.fillRect(PANEL_X, NEXT_Y, NEXT_BOX, NEXT_BOX);
+    g.strokeStyle = "#2a2a3a";
+    g.lineWidth = 1;
+    g.strokeRect(PANEL_X + 0.5, NEXT_Y + 0.5, NEXT_BOX - 1, NEXT_BOX - 1);
+    const offX = Math.floor((4 - next.shape[0].length) / 2);
+    const offY = Math.floor((4 - next.shape.length) / 2);
+    for (let r = 0; r < next.shape.length; r++)
+      for (let c = 0; c < next.shape[r].length; c++)
+        drawBlock(offX + c, offY + r, next.shape[r][c], 1, PANEL_X, NEXT_Y);
+  }
+  function drawGameOver() {
+    g.fillStyle = "rgba(10,10,20,0.75)";
+    g.fillRect(0, 0, W, H);
+    g.textAlign = "center";
+    g.textBaseline = "alphabetic";
+    g.letterSpacing = "4px";
+    g.fillStyle = "#e57373";
+    g.font = "bold 46px monospace";
+    g.fillText("GAME OVER", W / 2, H / 2 - 18);
+    g.letterSpacing = "0px";
+    g.fillStyle = "#7aa2f7";
+    g.font = "18px monospace";
+    g.fillText(`PUNTAJE: ${Math.min(score, MAX_SCORE)}`, W / 2, H / 2 + 22);
+    g.textAlign = "left";
   }
   // ── Actualización ─────────────────────────────────────────────────────────
   function update(dt: number) {
