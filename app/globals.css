@@ -650,24 +650,6 @@ a {
   inset: 0;
   background: repeating-linear-gradient(0deg, transparent 0 32px, rgba(0, 0, 0, 0.4) 32px 33px);
 }
-.cover-tetro {
-  background: radial-gradient(circle at 50% 100%, #2a004a, #0a0a18);
-}
-.cover-tetro::after {
-  content: "";
-  position: absolute;
-  inset: 20% 30% 0 30%;
-  background:
-    linear-gradient(#00f5ff, #00f5ff) 0 0/25% 33%,
-    linear-gradient(#ff006e, #ff006e) 25% 0/25% 33%,
-    linear-gradient(#f5ff00, #f5ff00) 50% 33%/25% 33%,
-    linear-gradient(#00ff88, #00ff88) 25% 66%/25% 33%,
-    linear-gradient(#ff7700, #ff7700) 50% 66%/25% 33%,
-    linear-gradient(#aa00ff, #aa00ff) 75% 33%/25% 33%;
-  background-repeat: no-repeat;
-  filter: drop-shadow(0 0 8px rgba(0, 245, 255, 0.4));
-  image-rendering: pixelated;
-}
 /* CAÍDA LIBRE: pila de piezas abajo y la tuerca hueca gris cayendo sobre ella */
 .cover-caida-libre {
   background: radial-gradient(circle at 50% 100%, #4a0038, #0a0a18 75%);
