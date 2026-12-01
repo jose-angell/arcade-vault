@@ -1,6 +1,6 @@
 # SPEC 08 — Juego ROMPEMUROS jugable con leaderboard
 
-> **Estado:** aprobado
+> **Estado:** implementado
 > **Depende de:** SPEC 05, SPEC 06
 > **Fecha:** 2026-12-01
 > **Objetivo:** Portar `resources/04-arkanoid` a un motor TypeScript que se monta en el CRT de `/juegos/rompemuros/jugar`, alimenta el HUD de la plataforma y guarda puntuaciones reales en el leaderboard de Supabase.
@@ -113,35 +113,35 @@ Convenciones del motor:
 
 ## Criterios de aceptación
 
-- [ ] `npm run build` y `npm run lint` terminan sin errores.
-- [ ] La biblioteca muestra ROMPEMUROS en primera posición con portada `.cover-rompemuros`, y ya no existe BLOQUE BUSTER. `/juegos/bloque-buster` da 404.
-- [ ] `get_advisors` de seguridad no reporta avisos nuevos tras la migración.
-- [ ] En `/juegos/rompemuros/jugar` el CRT muestra el juego en canvas con el mismo aspecto y mecánicas que `resources/04-arkanoid`.
-- [ ] El nivel 1 muestra la parrilla completa de 10×6 bloques con los sprites del spritesheet.
-- [ ] Romper un bloque suma exactamente 10 puntos, reproduce `break-sound.mp3` y muestra la explosión de 4 frames.
-- [ ] La pelota rebota en las paredes izquierda, derecha y superior y en la paleta, y suena `ball-bounce.mp3`.
-- [ ] La paleta se mueve con ← →, con el ratón sobre el canvas y con la botonera ◀ ▶, y no sale de los límites 0..800.
-- [ ] Si la pelota cae por debajo del canvas se pierde una vida y la pelota sale de nuevo desde la paleta.
-- [ ] Al vaciar un nivel se carga el siguiente con su patrón, y la pelota es un 10 % más rápida que en el anterior.
-- [ ] Al perder la tercera vida, el canvas dibuja GAME OVER / PUNTAJE: N y se abre el modal con la misma puntuación.
-- [ ] Al vaciar el nivel 5, el canvas dibuja ¡COMPLETASTE EL JUEGO! / PUNTAJE: N y se abre el modal con la misma puntuación.
-- [ ] No existe overlay de selección de nivel y `P` no se gestiona dentro del motor.
-- [ ] El canvas es nítido con `devicePixelRatio` 2 y llena el `.crt-screen` sin deformarse.
-- [ ] El ratón mueve la paleta a la posición correcta también con `devicePixelRatio` 2 y con el CRT redimensionado.
-- [ ] El HUD de la plataforma (Puntuación, Vidas, Nivel) coincide con el del canvas.
-- [ ] PAUSA congela el juego y REANUDAR continúa sin saltos. `P` y `Esc` hacen lo mismo.
-- [ ] En pausa no suena ningún sonido y el ratón no mueve la paleta.
-- [ ] Cambiar de pestaña o de ventana pausa el juego automáticamente.
-- [ ] FIN abre el modal con la puntuación actual y el juego deja de responder a teclas y al ratón.
-- [ ] JUGAR DE NUEVO empieza una partida con 0 puntos, 3 vidas y nivel 01.
-- [ ] Escribir en el input de iniciales del modal no mueve la paleta.
-- [ ] ← → no hacen scroll de la página mientras se juega.
-- [ ] Con emulación táctil aparece la botonera ◀ ▶ y funciona. En escritorio no aparece. La leyenda se ve bajo el CRT.
-- [ ] Al salir con SALIR y volver a entrar hay una sola instancia, también en dev con Strict Mode, sin errores en consola y sin sonidos residuales.
-- [ ] Guardar con iniciales `TEST_01` muestra ▸ PUNTUACIÓN GUARDADA_ y la fila aparece en el salón y en `/juegos/rompemuros` sin reiniciar el servidor.
-- [ ] Tras guardar, el récord y las partidas de ROMPEMUROS en la tarjeta y el detalle reflejan la nueva fila.
-- [ ] Los demás juegos mock (p. ej. `/juegos/serpentina/jugar`) siguen con la arena mock y el guardado simulado.
-- [ ] La consola no muestra errores de hidratación en `/juegos/rompemuros/jugar`.
+- [x] `npm run build` y `npm run lint` terminan sin errores.
+- [x] La biblioteca muestra ROMPEMUROS en primera posición con portada `.cover-rompemuros`, y ya no existe BLOQUE BUSTER. `/juegos/bloque-buster` da 404.
+- [x] `get_advisors` de seguridad no reporta avisos nuevos tras la migración.
+- [x] En `/juegos/rompemuros/jugar` el CRT muestra el juego en canvas con el mismo aspecto y mecánicas que `resources/04-arkanoid`.
+- [x] El nivel 1 muestra la parrilla completa de 10×6 bloques con los sprites del spritesheet.
+- [x] Romper un bloque suma exactamente 10 puntos, reproduce `break-sound.mp3` y muestra la explosión de 4 frames.
+- [x] La pelota rebota en las paredes izquierda, derecha y superior y en la paleta, y suena `ball-bounce.mp3`.
+- [x] La paleta se mueve con ← →, con el ratón sobre el canvas y con la botonera ◀ ▶, y no sale de los límites 0..800.
+- [x] Si la pelota cae por debajo del canvas se pierde una vida y la pelota sale de nuevo desde la paleta.
+- [x] Al vaciar un nivel se carga el siguiente con su patrón, y la pelota es un 10 % más rápida que en el anterior.
+- [x] Al perder la tercera vida, el canvas dibuja GAME OVER / PUNTAJE: N y se abre el modal con la misma puntuación.
+- [x] Al vaciar el nivel 5, el canvas dibuja ¡COMPLETASTE EL JUEGO! / PUNTAJE: N y se abre el modal con la misma puntuación.
+- [x] No existe overlay de selección de nivel y `P` no se gestiona dentro del motor.
+- [x] El canvas es nítido con `devicePixelRatio` 2 y llena el `.crt-screen` sin deformarse.
+- [x] El ratón mueve la paleta a la posición correcta también con `devicePixelRatio` 2 y con el CRT redimensionado.
+- [x] El HUD de la plataforma (Puntuación, Vidas, Nivel) coincide con el del canvas.
+- [x] PAUSA congela el juego y REANUDAR continúa sin saltos. `P` y `Esc` hacen lo mismo.
+- [x] En pausa no suena ningún sonido y el ratón no mueve la paleta.
+- [x] Cambiar de pestaña o de ventana pausa el juego automáticamente.
+- [x] FIN abre el modal con la puntuación actual y el juego deja de responder a teclas y al ratón.
+- [x] JUGAR DE NUEVO empieza una partida con 0 puntos, 3 vidas y nivel 01.
+- [x] Escribir en el input de iniciales del modal no mueve la paleta.
+- [x] ← → no hacen scroll de la página mientras se juega.
+- [x] Con emulación táctil aparece la botonera ◀ ▶ y funciona. En escritorio no aparece. La leyenda se ve bajo el CRT.
+- [x] Al salir con SALIR y volver a entrar hay una sola instancia, también en dev con Strict Mode, sin errores en consola y sin sonidos residuales.
+- [x] Guardar con iniciales `TEST_01` muestra ▸ PUNTUACIÓN GUARDADA_ y la fila aparece en el salón y en `/juegos/rompemuros` sin reiniciar el servidor.
+- [x] Tras guardar, el récord y las partidas de ROMPEMUROS en la tarjeta y el detalle reflejan la nueva fila.
+- [x] Los demás juegos mock (p. ej. `/juegos/serpentina/jugar`) siguen con la arena mock y el guardado simulado.
+- [x] La consola no muestra errores de hidratación en `/juegos/rompemuros/jugar`.
 
 ## Decisiones
 
