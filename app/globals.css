@@ -650,6 +650,35 @@ a {
   inset: 0;
   background: repeating-linear-gradient(0deg, transparent 0 32px, rgba(0, 0, 0, 0.4) 32px 33px);
 }
+/* ROMPEMUROS: muro de tres filas con un bloque ya roto, la estela de la pelota y la paleta cian */
+.cover-rompemuros {
+  background: linear-gradient(180deg, #001a2a, #0a0a18 70%);
+}
+.cover-rompemuros::before {
+  content: "";
+  position: absolute;
+  inset: 10% 8% 52% 8%;
+  background:
+    linear-gradient(#0a0a18, #0a0a18) 50% 50% / 20% 30% no-repeat,
+    repeating-linear-gradient(90deg, #ff006e 0 calc(20% - 4px), transparent calc(20% - 4px) 20%) 0
+      0 / 100% 30% no-repeat,
+    repeating-linear-gradient(90deg, #f5ff00 0 calc(20% - 4px), transparent calc(20% - 4px) 20%) 0
+      50% / 100% 30% no-repeat,
+    repeating-linear-gradient(90deg, #00ff88 0 calc(20% - 4px), transparent calc(20% - 4px) 20%) 0
+      100% / 100% 30% no-repeat;
+  filter: drop-shadow(0 0 6px rgba(255, 0, 110, 0.35));
+}
+.cover-rompemuros::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 50% 68%, #fff 0 5px, transparent 6px),
+    repeating-linear-gradient(0deg, rgba(0, 245, 255, 0.55) 0 4px, transparent 4px 9px) 50% 53% /
+      2px 28% no-repeat,
+    linear-gradient(var(--cyan), var(--cyan)) 50% 90% / 28% 7px no-repeat;
+  filter: drop-shadow(0 0 8px rgba(0, 245, 255, 0.6));
+}
 /* CAÍDA LIBRE: pila de piezas abajo y la tuerca hueca gris cayendo sobre ella */
 .cover-caida-libre {
   background: radial-gradient(circle at 50% 100%, #4a0038, #0a0a18 75%);
