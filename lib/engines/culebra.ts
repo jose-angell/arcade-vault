@@ -4,6 +4,7 @@ import {
   CELL,
   COLS,
   FRUIT_FRAMES,
+  FRUITS_PER_LEVEL,
   MIN_STEP_MS,
   ROWS,
   STEP_DEC_MS,
@@ -16,6 +17,7 @@ const FRUITS_URL = "/games/culebra/fruits.png";
 const FRUIT_DRAW_H = 36;
 const SEGMENT_GAP = 2;
 const START_LENGTH = 3;
+const POINTS_PER_FRUIT = 10; // × nivel
 const MAX_SCORE = 10_000_000;
 const BOARD_DARK = "#0d1f1a";
 const BOARD_LIGHT = "#12291f";
@@ -48,6 +50,7 @@ export function createCulebraGame(canvas: HTMLCanvasElement, cb: EngineCallbacks
   let lastTime: number | null = null;
   let fruit: Cell = { x: 0, y: 0 };
   let fruitFrame = 0;
+  let fruits = 0; // frutas comidas en la partida
   let score = 0;
   let level = 1;
   let over = false;
@@ -95,6 +98,7 @@ export function createCulebraGame(canvas: HTMLCanvasElement, cb: EngineCallbacks
     dir = { x: 1, y: 0 };
     dirQueue = [];
     acc = 0;
+    fruits = 0;
     score = 0;
     level = 1;
     over = false;
@@ -178,13 +182,31 @@ export function createCulebraGame(canvas: HTMLCanvasElement, cb: EngineCallbacks
   // Paso actual: baja 10 ms por nivel hasta un mínimo de 60 ms.
   const stepMs = () => Math.max(MIN_STEP_MS, BASE_STEP_MS - STEP_DEC_MS * (level - 1));
   // Avanza la cabeza una celda, tomando antes el primer giro pendiente.
-  // Las colisiones y la fruta llegan en el paso 8.
   function step() {
     const turn = dirQueue.shift();
     if (turn) dir = turn;
     const head = snake[0];
-    snake.unshift({ x: head.x + dir.x, y: head.y + dir.y });
-    snake.pop();
+    const next = { x: head.x + dir.x, y: head.y + dir.y };
+    const eating = next.x === fruit.x && next.y === fruit.y;
+    // La cola que se retira en este paso no cuenta como cuerpo, salvo que la
+    // serpiente coma (entonces la cola se queda).
+    const body = eating ? snake : snake.slice(0, -1);
+    const hitWall = next.x < 0 || next.x >= COLS || next.y < 0 || next.y >= ROWS;
+    if (hitWall || body.some((c) => c.x === next.x && c.y === next.y)) {
+      over = true;
+      return;
+    }
+    snake.unshift(next);
+    if (!eating) {
+      snake.pop();
+      return;
+    }
+    score += POINTS_PER_FRUIT * level;
+    fruits++;
+    level = 1 + Math.floor(fruits / FRUITS_PER_LEVEL);
+    // Sin celdas libres el tablero está lleno: fin de partida (la victoria se
+    // distingue en el paso 9).
+    if (!placeFruit()) over = true;
   }
   // ── Loop principal ────────────────────────────────────────────────────────
   function loop(ts: number) {
@@ -197,11 +219,15 @@ export function createCulebraGame(canvas: HTMLCanvasElement, cb: EngineCallbacks
         acc -= stepMs();
         step();
       }
-    } else {
-      dirQueue = [];
     }
     draw();
     emitStats();
+    if (over) {
+      dirQueue = [];
+      notifyGameOver();
+    } else if (paused) {
+      dirQueue = [];
+    }
     rafId = requestAnimationFrame(loop);
   }
   // ── API pública ───────────────────────────────────────────────────────────
