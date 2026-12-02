@@ -1,5 +1,6 @@
 import { createAsteroidsGame } from "./asteroids";
 import { createCaidaLibreGame } from "./caida-libre";
+import { createCulebraGame } from "./culebra";
 import { createRompemurosGame } from "./rompemuros";
 import type { EngineEntry } from "./types";
 export const ENGINES: Partial<Record<string, EngineEntry>> = {
@@ -17,6 +18,15 @@ export const ENGINES: Partial<Record<string, EngineEntry>> = {
     controls: [
       { label: "◀", code: "ArrowLeft", legend: "← → / RATÓN" },
       { label: "▶", code: "ArrowRight", legend: "MOVER" },
+    ],
+  },
+  culebra: {
+    create: createCulebraGame,
+    controls: [
+      { label: "▲", code: "ArrowUp", legend: "↑ W" },
+      { label: "◀", code: "ArrowLeft", legend: "← A" },
+      { label: "▼", code: "ArrowDown", legend: "↓ S" },
+      { label: "▶", code: "ArrowRight", legend: "→ D GIRAR" },
     ],
   },
   "caida-libre": {

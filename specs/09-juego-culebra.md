@@ -1,6 +1,6 @@
 # SPEC 09 — Juego CULEBRA jugable con leaderboard
 
-> **Estado:** aprobado
+> **Estado:** implementado
 > **Depende de:** SPEC 05, SPEC 06
 > **Fecha:** 2026-12-01
 > **Objetivo:** Crear CULEBRA, una serpiente que come frutas sobre una rejilla, como motor TypeScript en el CRT de `/juegos/culebra/jugar`, con HUD real y leaderboard en Supabase.
@@ -148,36 +148,36 @@ Convenciones del motor:
 
 ## Criterios de aceptación
 
-- [ ] `npm run build` y `npm run lint` terminan sin errores.
-- [ ] La biblioteca muestra CULEBRA en tercera posición con portada `.cover-culebra`, y ya no existe SERPENTINA. `/juegos/serpentina` da 404.
-- [ ] `get_advisors` de seguridad no reporta avisos nuevos tras la migración.
-- [ ] En `/juegos/culebra/jugar` el CRT muestra un tablero de 20×15 celdas, una serpiente de 3 celdas avanzando a la derecha y una fruta pixel-art de `fruits.png`.
-- [ ] La serpiente avanza una celda cada 150 ms en el nivel 1.
-- [ ] Flechas, WASD y la botonera ▲ ◀ ▼ ▶ giran la serpiente.
-- [ ] Pulsar la dirección opuesta a la de avance no la invierte ni termina la partida.
-- [ ] Dos giros pulsados dentro del mismo paso se aplican ambos, en pasos consecutivos.
-- [ ] Comer una fruta alarga la serpiente una celda y suma exactamente 10 × nivel.
-- [ ] La fruta nueva nunca aparece sobre la serpiente.
-- [ ] Tras 5 frutas el nivel pasa a 02 y el paso baja a 140 ms. A partir del nivel 10 el paso se queda en 60 ms.
-- [ ] Chocar con cualquiera de las cuatro paredes termina la partida.
-- [ ] Chocar con el propio cuerpo termina la partida. Avanzar a la celda que deja la cola en ese paso no la termina.
-- [ ] Al chocar, el canvas dibuja GAME OVER / PUNTAJE: N y se abre el modal con la misma puntuación.
-- [ ] Las frutas se dibujan nítidas (sin suavizado) y sin deformarse.
-- [ ] El canvas es nítido con `devicePixelRatio` 2 y llena el `.crt-screen` sin deformarse.
-- [ ] El HUD de la plataforma (Puntuación, Vidas, Nivel) coincide con el del canvas, y Vidas muestra un solo ♥.
-- [ ] PAUSA congela el juego y REANUDAR continúa sin saltos. `P` y `Esc` hacen lo mismo.
-- [ ] Un giro pulsado en pausa no se aplica al reanudar.
-- [ ] Cambiar de pestaña o de ventana pausa el juego automáticamente.
-- [ ] FIN abre el modal con la puntuación actual y el juego deja de responder a teclas.
-- [ ] JUGAR DE NUEVO empieza una partida con 0 puntos, nivel 01 y la serpiente de 3 celdas en el centro.
-- [ ] Escribir en el input de iniciales del modal (incluidas W, A, S y D) no mueve la serpiente.
-- [ ] Las flechas no hacen scroll de la página mientras se juega.
-- [ ] Con emulación táctil aparece la botonera ▲ ◀ ▼ ▶ y funciona. En escritorio no aparece. La leyenda se ve bajo el CRT.
-- [ ] Al salir con SALIR y volver a entrar hay una sola instancia, también en dev con Strict Mode, y sin errores en consola.
-- [ ] Guardar con iniciales `TEST_01` muestra ▸ PUNTUACIÓN GUARDADA_ y la fila aparece en el salón y en `/juegos/culebra` sin reiniciar el servidor.
-- [ ] Tras guardar, el récord y las partidas de CULEBRA en la tarjeta y el detalle reflejan la nueva fila.
-- [ ] Los demás juegos mock (p. ej. `/juegos/gloton/jugar`) siguen con la arena mock y el guardado simulado.
-- [ ] La consola no muestra errores de hidratación en `/juegos/culebra/jugar`.
+- [x] `npm run build` y `npm run lint` terminan sin errores.
+- [x] La biblioteca muestra CULEBRA en tercera posición con portada `.cover-culebra`, y ya no existe SERPENTINA. `/juegos/serpentina` da 404.
+- [x] `get_advisors` de seguridad no reporta avisos nuevos tras la migración.
+- [x] En `/juegos/culebra/jugar` el CRT muestra un tablero de 20×15 celdas, una serpiente de 3 celdas avanzando a la derecha y una fruta pixel-art de `fruits.png`.
+- [x] La serpiente avanza una celda cada 150 ms en el nivel 1.
+- [x] Flechas, WASD y la botonera ▲ ◀ ▼ ▶ giran la serpiente.
+- [x] Pulsar la dirección opuesta a la de avance no la invierte ni termina la partida.
+- [x] Dos giros pulsados dentro del mismo paso se aplican ambos, en pasos consecutivos.
+- [x] Comer una fruta alarga la serpiente una celda y suma exactamente 10 × nivel.
+- [x] La fruta nueva nunca aparece sobre la serpiente.
+- [x] Tras 5 frutas el nivel pasa a 02 y el paso baja a 140 ms. A partir del nivel 10 el paso se queda en 60 ms.
+- [x] Chocar con cualquiera de las cuatro paredes termina la partida.
+- [x] Chocar con el propio cuerpo termina la partida. Avanzar a la celda que deja la cola en ese paso no la termina.
+- [x] Al chocar, el canvas dibuja GAME OVER / PUNTAJE: N y se abre el modal con la misma puntuación.
+- [x] Las frutas se dibujan nítidas (sin suavizado) y sin deformarse.
+- [x] El canvas es nítido con `devicePixelRatio` 2 y llena el `.crt-screen` sin deformarse.
+- [x] El HUD de la plataforma (Puntuación, Vidas, Nivel) coincide con el del canvas, y Vidas muestra un solo ♥.
+- [x] PAUSA congela el juego y REANUDAR continúa sin saltos. `P` y `Esc` hacen lo mismo.
+- [x] Un giro pulsado en pausa no se aplica al reanudar.
+- [x] Cambiar de pestaña o de ventana pausa el juego automáticamente.
+- [x] FIN abre el modal con la puntuación actual y el juego deja de responder a teclas.
+- [x] JUGAR DE NUEVO empieza una partida con 0 puntos, nivel 01 y la serpiente de 3 celdas en el centro.
+- [x] Escribir en el input de iniciales del modal (incluidas W, A, S y D) no mueve la serpiente.
+- [x] Las flechas no hacen scroll de la página mientras se juega.
+- [x] Con emulación táctil aparece la botonera ▲ ◀ ▼ ▶ y funciona. En escritorio no aparece. La leyenda se ve bajo el CRT.
+- [x] Al salir con SALIR y volver a entrar hay una sola instancia, también en dev con Strict Mode, y sin errores en consola.
+- [x] Guardar con iniciales `TEST_01` muestra ▸ PUNTUACIÓN GUARDADA_ y la fila aparece en el salón y en `/juegos/culebra` sin reiniciar el servidor.
+- [x] Tras guardar, el récord y las partidas de CULEBRA en la tarjeta y el detalle reflejan la nueva fila.
+- [x] Los demás juegos mock (p. ej. `/juegos/gloton/jugar`) siguen con la arena mock y el guardado simulado.
+- [x] La consola no muestra errores de hidratación en `/juegos/culebra/jugar`.
 
 ## Decisiones
 
