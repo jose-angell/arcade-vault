@@ -1,5 +1,13 @@
 import type { EngineCallbacks, GameEngine } from "./types";
-import { CELL, COLS, FRUIT_FRAMES, ROWS } from "./culebra-data";
+import {
+  BASE_STEP_MS,
+  CELL,
+  COLS,
+  FRUIT_FRAMES,
+  MIN_STEP_MS,
+  ROWS,
+  STEP_DEC_MS,
+} from "./culebra-data";
 // Motor CULEBRA: mecánicas definidas en specs/09-juego-culebra.md. Sin globales:
 // todo el estado vive dentro de cada instancia creada por createCulebraGame.
 const W = COLS * CELL; // 800
@@ -14,6 +22,19 @@ const BOARD_LIGHT = "#12291f";
 const SNAKE_BODY = "#2ecc71";
 const SNAKE_HEAD = "#7dffb0";
 const FRUIT_FALLBACK = "#e53935";
+const MAX_QUEUED_TURNS = 2;
+const DT_CAP_MS = 50;
+// Flechas y WASD; la botonera táctil entra por setKey con los códigos de las flechas.
+const DIRS: Record<string, Cell> = {
+  ArrowUp: { x: 0, y: -1 },
+  ArrowDown: { x: 0, y: 1 },
+  ArrowLeft: { x: -1, y: 0 },
+  ArrowRight: { x: 1, y: 0 },
+  KeyW: { x: 0, y: -1 },
+  KeyS: { x: 0, y: 1 },
+  KeyA: { x: -1, y: 0 },
+  KeyD: { x: 1, y: 0 },
+};
 type Cell = { x: number; y: number };
 export function createCulebraGame(canvas: HTMLCanvasElement, cb: EngineCallbacks): GameEngine {
   const ctx = canvas.getContext("2d");
@@ -22,6 +43,9 @@ export function createCulebraGame(canvas: HTMLCanvasElement, cb: EngineCallbacks
   // ── Estado del juego ──────────────────────────────────────────────────────
   let snake: Cell[] = []; // cabeza en [0]
   let dir: Cell = { x: 1, y: 0 };
+  let dirQueue: Cell[] = []; // giros pendientes, máx. MAX_QUEUED_TURNS
+  let acc = 0; // ms acumulados hacia el siguiente paso
+  let lastTime: number | null = null;
   let fruit: Cell = { x: 0, y: 0 };
   let fruitFrame = 0;
   let score = 0;
@@ -69,6 +93,8 @@ export function createCulebraGame(canvas: HTMLCanvasElement, cb: EngineCallbacks
     const hy = Math.floor(ROWS / 2);
     snake = Array.from({ length: START_LENGTH }, (_, i) => ({ x: hx - i, y: hy }));
     dir = { x: 1, y: 0 };
+    dirQueue = [];
+    acc = 0;
     score = 0;
     level = 1;
     over = false;
@@ -123,14 +149,63 @@ export function createCulebraGame(canvas: HTMLCanvasElement, cb: EngineCallbacks
     drawFruit();
     drawSnake();
   }
+  // ── Entrada ───────────────────────────────────────────────────────────────
+  const isActive = () => !paused && !over;
+  // Encola un giro. Se descartan los giros opuestos a la última dirección
+  // (encolada o actual), los repetidos y los que no caben en la cola.
+  function queueTurn(d: Cell) {
+    if (dirQueue.length >= MAX_QUEUED_TURNS) return;
+    const last = dirQueue.length > 0 ? dirQueue[dirQueue.length - 1] : dir;
+    if (d.x === -last.x && d.y === -last.y) return;
+    if (d.x === last.x && d.y === last.y) return;
+    dirQueue.push(d);
+  }
+  // Teclado y botonera táctil entran por aquí, así se comportan igual.
+  function keyChange(code: string, down: boolean) {
+    if (!down || !isActive()) return;
+    const d = DIRS[code];
+    if (d) queueTurn(d);
+  }
+  function isTypingTarget(t: EventTarget | null) {
+    return t instanceof HTMLElement && (t.tagName === "INPUT" || t.tagName === "TEXTAREA");
+  }
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (isTypingTarget(e.target)) return;
+    if (e.code in DIRS && isActive()) e.preventDefault();
+    keyChange(e.code, true);
+  };
+  // ── Actualización ─────────────────────────────────────────────────────────
+  // Paso actual: baja 10 ms por nivel hasta un mínimo de 60 ms.
+  const stepMs = () => Math.max(MIN_STEP_MS, BASE_STEP_MS - STEP_DEC_MS * (level - 1));
+  // Avanza la cabeza una celda, tomando antes el primer giro pendiente.
+  // Las colisiones y la fruta llegan en el paso 8.
+  function step() {
+    const turn = dirQueue.shift();
+    if (turn) dir = turn;
+    const head = snake[0];
+    snake.unshift({ x: head.x + dir.x, y: head.y + dir.y });
+    snake.pop();
+  }
   // ── Loop principal ────────────────────────────────────────────────────────
-  function loop() {
+  function loop(ts: number) {
     if (destroyed) return;
+    const dt = lastTime === null ? 0 : Math.min(ts - lastTime, DT_CAP_MS);
+    lastTime = ts;
+    if (isActive()) {
+      acc += dt;
+      while (acc >= stepMs() && isActive()) {
+        acc -= stepMs();
+        step();
+      }
+    } else {
+      dirQueue = [];
+    }
     draw();
     emitStats();
     rafId = requestAnimationFrame(loop);
   }
   // ── API pública ───────────────────────────────────────────────────────────
+  window.addEventListener("keydown", onKeyDown);
   initGame();
   emitStats();
   rafId = requestAnimationFrame(loop);
@@ -138,28 +213,34 @@ export function createCulebraGame(canvas: HTMLCanvasElement, cb: EngineCallbacks
     pause() {
       if (paused) return;
       paused = true;
+      dirQueue = [];
     },
     resume() {
       if (!paused) return;
       paused = false;
+      lastTime = null; // evita un dt gigante tras la pausa
+      dirQueue = [];
     },
     restart() {
       initGame();
       paused = false;
+      lastTime = null;
       emitStats();
     },
     end() {
       if (over) return;
       over = true;
       paused = false;
+      dirQueue = [];
       notifyGameOver();
     },
-    setKey() {
-      // La entrada llega en el paso 7.
+    setKey(code: string, down: boolean) {
+      keyChange(code, down);
     },
     destroy() {
       destroyed = true;
       cancelAnimationFrame(rafId);
+      window.removeEventListener("keydown", onKeyDown);
       atlas.onload = null;
     },
   };
