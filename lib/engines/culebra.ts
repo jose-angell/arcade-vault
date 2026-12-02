@@ -54,6 +54,7 @@ export function createCulebraGame(canvas: HTMLCanvasElement, cb: EngineCallbacks
   let score = 0;
   let level = 1;
   let over = false;
+  let won = false; // victoria: tablero lleno
   let paused = false;
   let destroyed = false;
   let gameOverNotified = false;
@@ -102,6 +103,7 @@ export function createCulebraGame(canvas: HTMLCanvasElement, cb: EngineCallbacks
     score = 0;
     level = 1;
     over = false;
+    won = false;
     gameOverNotified = false;
     placeFruit();
   }
@@ -152,6 +154,32 @@ export function createCulebraGame(canvas: HTMLCanvasElement, cb: EngineCallbacks
     drawBoard();
     drawFruit();
     drawSnake();
+    drawHud();
+    if (over) drawEndOverlay();
+  }
+  // HUD: franja translúcida sobre la fila superior, Score a la izquierda y Nivel a la derecha.
+  function drawHud() {
+    g.fillStyle = "rgba(0, 0, 0, 0.45)";
+    g.fillRect(0, 0, W, CELL);
+    g.fillStyle = "#fff";
+    g.font = "bold 18px monospace";
+    g.textBaseline = "middle";
+    g.textAlign = "left";
+    g.fillText(`Score: ${Math.min(score, MAX_SCORE)}`, 10, CELL / 2);
+    g.textAlign = "right";
+    g.fillText(`Nivel: ${level}`, W - 10, CELL / 2);
+  }
+  // La victoria usa una fuente más pequeña para que el texto quepa en 800 px.
+  function drawEndOverlay() {
+    g.fillStyle = "rgba(0, 0, 0, 0.6)";
+    g.fillRect(0, 0, W, H);
+    g.fillStyle = "#fff";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.font = `bold ${won ? 44 : 64}px monospace`;
+    g.fillText(won ? "¡TABLERO COMPLETO!" : "GAME OVER", W / 2, H / 2 - 30);
+    g.font = "bold 24px monospace";
+    g.fillText(`PUNTAJE: ${Math.min(score, MAX_SCORE)}`, W / 2, H / 2 + 30);
   }
   // ── Entrada ───────────────────────────────────────────────────────────────
   const isActive = () => !paused && !over;
@@ -204,9 +232,11 @@ export function createCulebraGame(canvas: HTMLCanvasElement, cb: EngineCallbacks
     score += POINTS_PER_FRUIT * level;
     fruits++;
     level = 1 + Math.floor(fruits / FRUITS_PER_LEVEL);
-    // Sin celdas libres el tablero está lleno: fin de partida (la victoria se
-    // distingue en el paso 9).
-    if (!placeFruit()) over = true;
+    // Sin celdas libres el tablero está lleno: victoria.
+    if (!placeFruit()) {
+      won = true;
+      over = true;
+    }
   }
   // ── Loop principal ────────────────────────────────────────────────────────
   function loop(ts: number) {
