@@ -1,0 +1,8 @@
+# Juegos implementados
+
+| Id            | Título      | Categoría | Color   | Descripción breve                                  |
+| ------------- | ----------- | --------- | ------- | -------------------------------------------------- |
+| `rompemuros`  | ROMPEMUROS  | ARCADE    | cyan    | Rebota la pelota y pulveriza cinco muros de neón.  |
+| `caida-libre` | CAÍDA LIBRE | PUZZLE    | magenta | Encaja las piezas antes de que el techo te aplaste. |
+| `culebra`     | CULEBRA     | ARCADE    | green   | Come fruta, crece y no te muerdas la cola.         |
+| `asteroides`  | ASTEROIDES  | SHOOTER   | cyan    | Pulveriza asteroides en gravedad cero.             |

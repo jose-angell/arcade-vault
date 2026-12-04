@@ -8,7 +8,7 @@ Arcade Vault: plataforma online para jugar y competir por la mayor puntuación, 
 
 - Las specs viven en `specs/NN-slug.md` (01–09, todas con `Estado: implementado`): pantallas visuales, home, acerca y contacto, Supabase, y los juegos Asteroides, Caída Libre, Rompemuros y Culebra más el leaderboard.
 - `specs/.spec-config.yml` tiene `AutoCreateBranch: true`: `/spec-impl` crea la rama `spec-NN-slug` sin preguntar, y cada spec termina en un PR a `main`.
-- `resources/` es material de referencia para portar, no código de la app: `templates/` (JSX originales de las pantallas), `02-asteroids`, `03-tetris`, `04-arkanoid` y `snake-assets`.
+- `resources/` es material de referencia para portar, no código de la app: `templates/` (JSX originales de las pantallas), `02-asteroids`, `03-tetris`, `04-arkanoid` y `snake-assets`. `resources/implemented-game.md` es la tabla de los juegos ya implementados (id, título, categoría, color y descripción breve): consúltala para saber qué juegos existen y actualízala al añadir uno.
 
 ## Commands
 
