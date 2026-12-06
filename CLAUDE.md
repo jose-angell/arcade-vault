@@ -6,9 +6,9 @@ Este archivo guía a Claude Code (claude.ai/code) al trabajar en este repositori
 
 Arcade Vault: plataforma online para jugar y competir por la mayor puntuación, con catálogo de juegos y leaderboard en Supabase. El proyecto sigue Spec Driven Design (`/spec` y `/spec-impl`, skills de `Klerith/fernando-skills`, instaladas con `npx skills@latest add Klerith/fernando-skills`).
 
-- Las specs viven en `specs/NN-slug.md` (01–09, todas con `Estado: implementado`): pantallas visuales, home, acerca y contacto, Supabase, y los juegos Asteroides, Caída Libre, Rompemuros y Culebra más el leaderboard.
+- Las specs viven en `specs/NN-slug.md` (01–09, todas con `Estado: implementado`): pantallas visuales, home, acerca y contacto, Supabase, y los juegos Asteroides, Caída Libre, Rompemuros y Culebra más el leaderboard. `specs/game-jam/<id>/` guarda las specs en borrador que genera el agente `game-jam` (2 por juego); no están numeradas ni implementadas.
 - `specs/.spec-config.yml` tiene `AutoCreateBranch: true`: `/spec-impl` crea la rama `spec-NN-slug` sin preguntar, y cada spec termina en un PR a `main`.
-- `resources/` es material de referencia para portar, no código de la app: `templates/` (JSX originales de las pantallas), `02-asteroids`, `03-tetris`, `04-arkanoid` y `snake-assets`. `resources/implemented-game.md` es la tabla de los juegos ya implementados (id, título, categoría, color y descripción breve): consúltala para saber qué juegos existen y actualízala al añadir uno. `resources/game-suggestions-todo.md` es el TO DO de ideas que mantiene el agente `game-planner`.
+- `resources/` es material de referencia para portar, no código de la app: `templates/` (JSX originales de las pantallas), `02-asteroids`, `03-tetris`, `04-arkanoid` y `snake-assets`. `resources/implemented-game.md` es la tabla de los juegos ya implementados (id, título, categoría, color y descripción breve): consúltala para saber qué juegos existen y actualízala al añadir uno. `resources/game-suggestions-todo.md` es el TO DO de ideas que mantiene el agente `game-planner` (y al que también añade ideas `game-jam`).
 
 ## Commands
 
@@ -24,6 +24,7 @@ No hay test runner configurado.
 
 - Hook `PostToolUse` (`.claude/settings.json` → `.claude/hooks/format-and-lint.mjs`): tras cada Write/Edit ejecuta Prettier y `eslint --fix --max-warnings 0` con `no-multiple-empty-lines` a 0. No deja líneas en blanco en JS/TS y las quita en CSS. Si falla, el error vuelve a Claude: corrígelo, no lo saltes.
 - Agente `game-planner` (`.claude/agents/game-planner.md`, solo a nivel de proyecto): decide qué juego encaja con la plataforma y registra cada sugerencia y su estado en `resources/game-suggestions-todo.md`, que es su memoria para no repetirse. Flujo: `game-planner` → `/nuevo-juego` → `/spec-impl`.
+- Agente `game-jam` (`.claude/agents/game-jam.md`): dado un tema, diseña 3 juegos y escribe 2 specs por juego en `specs/game-jam/<id>/` (`01-catalogo-y-portada.md` y `02-motor-y-leaderboard.md`, en borrador, con el formato de `specs/07–09`). Añade los juegos al TO DO con la marca `[game-jam: <tema>]`. No escribe código; tras revisar, se ejecuta `/spec-impl specs/game-jam/<id>/01-catalogo-y-portada.md` y luego la `02`.
 - MCP `supabase` (`.mcp.json`): migraciones con `apply_migration`, consultas con `execute_sql` y tipos con `generate_typescript_types`.
 
 ## Skills
@@ -70,7 +71,7 @@ No hay autenticación real. `components/session-provider.tsx` (`useSession`) gua
 
 ### Añadir un juego
 
-0. (Opcional) `game-planner` para elegir qué juego añadir; marca la idea aceptada en su TO DO.
+0. (Opcional) `game-planner` para elegir qué juego añadir; marca la idea aceptada en su TO DO. Alternativa: `game-jam` con un tema, que deja 3 juegos con sus specs en `specs/game-jam/<id>/` (se saltan los pasos 1 y la spec única: se implementan con `/spec-impl <ruta>` en orden 01 → 02).
 1. `/nuevo-juego` para escribir la spec.
 2. Motor en `lib/engines/<id>.ts` y registro en `ENGINES`.
 3. Clase `.cover-<id>` en `app/globals.css`.
