@@ -8,7 +8,7 @@ Arcade Vault: plataforma online para jugar y competir por la mayor puntuación, 
 
 - Las specs viven en `specs/NN-slug.md` (01–09, todas con `Estado: implementado`): pantallas visuales, home, acerca y contacto, Supabase, y los juegos Asteroides, Caída Libre, Rompemuros y Culebra más el leaderboard.
 - `specs/.spec-config.yml` tiene `AutoCreateBranch: true`: `/spec-impl` crea la rama `spec-NN-slug` sin preguntar, y cada spec termina en un PR a `main`.
-- `resources/` es material de referencia para portar, no código de la app: `templates/` (JSX originales de las pantallas), `02-asteroids`, `03-tetris`, `04-arkanoid` y `snake-assets`. `resources/implemented-game.md` es la tabla de los juegos ya implementados (id, título, categoría, color y descripción breve): consúltala para saber qué juegos existen y actualízala al añadir uno.
+- `resources/` es material de referencia para portar, no código de la app: `templates/` (JSX originales de las pantallas), `02-asteroids`, `03-tetris`, `04-arkanoid` y `snake-assets`. `resources/implemented-game.md` es la tabla de los juegos ya implementados (id, título, categoría, color y descripción breve): consúltala para saber qué juegos existen y actualízala al añadir uno. `resources/game-suggestions-todo.md` es el TO DO de ideas que mantiene el agente `game-planner`.
 
 ## Commands
 
@@ -23,6 +23,7 @@ No hay test runner configurado.
 ## Herramientas de Claude Code
 
 - Hook `PostToolUse` (`.claude/settings.json` → `.claude/hooks/format-and-lint.mjs`): tras cada Write/Edit ejecuta Prettier y `eslint --fix --max-warnings 0` con `no-multiple-empty-lines` a 0. No deja líneas en blanco en JS/TS y las quita en CSS. Si falla, el error vuelve a Claude: corrígelo, no lo saltes.
+- Agente `game-planner` (`.claude/agents/game-planner.md`, solo a nivel de proyecto): decide qué juego encaja con la plataforma y registra cada sugerencia y su estado en `resources/game-suggestions-todo.md`, que es su memoria para no repetirse. Flujo: `game-planner` → `/nuevo-juego` → `/spec-impl`.
 - MCP `supabase` (`.mcp.json`): migraciones con `apply_migration`, consultas con `execute_sql` y tipos con `generate_typescript_types`.
 
 ## Skills
@@ -69,6 +70,7 @@ No hay autenticación real. `components/session-provider.tsx` (`useSession`) gua
 
 ### Añadir un juego
 
+0. (Opcional) `game-planner` para elegir qué juego añadir; marca la idea aceptada en su TO DO.
 1. `/nuevo-juego` para escribir la spec.
 2. Motor en `lib/engines/<id>.ts` y registro en `ENGINES`.
 3. Clase `.cover-<id>` en `app/globals.css`.
