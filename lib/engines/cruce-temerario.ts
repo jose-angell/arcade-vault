@@ -1,5 +1,5 @@
 import type { EngineCallbacks, GameEngine } from "./types";
-import { CELL, COLS, HOME_COLS, ROWS, START, TRAIN_ROW } from "./cruce-temerario-data";
+import { CELL, COLS, HOME_COLS, HOP_MS, ROWS, START, TRAIN_ROW } from "./cruce-temerario-data";
 // Motor CRUCE TEMERARIO: mecánicas definidas en specs/game-jam/cruce-temerario/02-motor-y-leaderboard.md.
 // Sin globales: todo el estado vive dentro de cada instancia creada por createCruceTemerarioGame.
 const W = COLS * CELL; // 800
@@ -17,7 +17,23 @@ const LAMP_COLS = [5, 14];
 const HEDGEHOG_BODY = "#7a4a21";
 const HEDGEHOG_QUILL = "#ffb000";
 const HEDGEHOG_FACE = "#f2d3a2";
+const DT_CAP_MS = 50;
+const LOWEST_ROW = START.row; // no se puede bajar de la acera de salida
+const HIGHEST_ROW = HEDGE_ROW + 1; // el seto (fila 1) y sus madrigueras llegan con el paso 7
+// Flechas y WASD; la botonera táctil entra por setKey con los códigos de las flechas.
+const DIRS: Record<string, Facing> = {
+  ArrowUp: { x: 0, y: -1 },
+  ArrowDown: { x: 0, y: 1 },
+  ArrowLeft: { x: -1, y: 0 },
+  ArrowRight: { x: 1, y: 0 },
+  KeyW: { x: 0, y: -1 },
+  KeyS: { x: 0, y: 1 },
+  KeyA: { x: -1, y: 0 },
+  KeyD: { x: 1, y: 0 },
+};
 type Facing = { x: number; y: number };
+type Hop = { fromX: number; fromY: number; toX: number; toY: number; t: number };
+type Player = { x: number; row: number; facing: Facing; hop: Hop | null };
 export function createCruceTemerarioGame(
   canvas: HTMLCanvasElement,
   cb: EngineCallbacks,
@@ -26,18 +42,23 @@ export function createCruceTemerarioGame(
   if (!ctx) throw new Error("Canvas 2D no disponible");
   const g: CanvasRenderingContext2D = ctx;
   // ── Estado del juego ──────────────────────────────────────────────────────
-  let player = {
+  const spawn = (): Player => ({
     x: START.col * CELL + CELL / 2,
     row: START.row,
-    facing: { x: 0, y: -1 } as Facing,
-  };
+    facing: { x: 0, y: -1 },
+    hop: null,
+  });
+  let player = spawn();
+  let queued: string | null = null; // como mucho un salto en cola durante la animación
   let score = 0;
   let lives = START_LIVES;
   let level = 1;
   let over = false;
+  let paused = false;
   let destroyed = false;
   let gameOverNotified = false;
   let rafId = 0;
+  let lastTime: number | null = null;
   let lastStats: { score: number; lives: number; level: number } | null = null;
   function emitStats() {
     const s = Math.min(score, MAX_SCORE);
@@ -58,7 +79,8 @@ export function createCruceTemerarioGame(
   }
   // ── Partida ───────────────────────────────────────────────────────────────
   function initGame() {
-    player = { x: START.col * CELL + CELL / 2, row: START.row, facing: { x: 0, y: -1 } };
+    player = spawn();
+    queued = null;
     score = 0;
     lives = START_LIVES;
     level = 1;
@@ -198,48 +220,122 @@ export function createCruceTemerarioGame(
     g.arc(cx + fx * 6 - fy * 4, cy + fy * 6 + fx * 4, 1.6, 0, Math.PI * 2);
     g.fill();
   }
+  // Posición dibujada: durante el salto interpola entre la celda de origen y la de destino.
+  function renderPos() {
+    const hop = player.hop;
+    if (!hop) return { x: player.x, y: player.row * CELL + CELL / 2 };
+    const k = Math.min(1, hop.t / HOP_MS);
+    return { x: hop.fromX + (hop.toX - hop.fromX) * k, y: hop.fromY + (hop.toY - hop.fromY) * k };
+  }
   function draw() {
     // Lienzo lógico 800×600 a escala 1:1; el bitmap real (× DPR) lo fija el componente.
     const dpr = window.devicePixelRatio || 1;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, W, H);
     drawScene();
-    drawHedgehog(player.x, rowY(player.row) + CELL / 2, player.facing);
+    const pos = renderPos();
+    drawHedgehog(pos.x, pos.y, player.facing);
+  }
+  // ── Entrada ───────────────────────────────────────────────────────────────
+  const isActive = () => !paused && !over;
+  // Inicia un salto de una celda. Fuera de la rejilla o por debajo de la acera, se descarta.
+  function startHop(code: string) {
+    const d = DIRS[code];
+    if (!d) return;
+    const col = Math.floor(player.x / CELL);
+    const toCol = col + d.x;
+    const toRow = player.row + d.y;
+    if (toCol < 0 || toCol >= COLS || toRow > LOWEST_ROW || toRow < HIGHEST_ROW) return;
+    player.facing = d;
+    player.hop = {
+      fromX: player.x,
+      fromY: player.row * CELL + CELL / 2,
+      toX: toCol * CELL + CELL / 2,
+      toY: toRow * CELL + CELL / 2,
+      t: 0,
+    };
+  }
+  // Teclado y botonera táctil entran por aquí, así se comportan igual.
+  function keyChange(code: string, down: boolean) {
+    if (!down || !isActive() || !(code in DIRS)) return;
+    if (player.hop) {
+      if (queued === null) queued = code;
+      return;
+    }
+    startHop(code);
+  }
+  function isTypingTarget(t: EventTarget | null) {
+    return t instanceof HTMLElement && (t.tagName === "INPUT" || t.tagName === "TEXTAREA");
+  }
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (isTypingTarget(e.target)) return;
+    if (e.code in DIRS && isActive()) e.preventDefault();
+    if (e.repeat) return;
+    keyChange(e.code, true);
+  };
+  // ── Actualización ─────────────────────────────────────────────────────────
+  function update(dt: number) {
+    const hop = player.hop;
+    if (!hop) return;
+    hop.t += dt * 1000;
+    if (hop.t < HOP_MS) return;
+    // Aterriza: fija la celda y encadena el salto en cola, si lo hay.
+    player.x = hop.toX;
+    player.row = Math.round((hop.toY - CELL / 2) / CELL);
+    player.hop = null;
+    const next = queued;
+    queued = null;
+    if (next) startHop(next);
   }
   // ── Loop principal ────────────────────────────────────────────────────────
-  function loop() {
+  function loop(ts: number) {
     if (destroyed) return;
+    const dt = lastTime === null ? 0 : Math.min(ts - lastTime, DT_CAP_MS) / 1000;
+    lastTime = ts;
+    if (isActive()) update(dt);
+    else queued = null;
     draw();
     emitStats();
     if (over) notifyGameOver();
     rafId = requestAnimationFrame(loop);
   }
   // ── API pública ───────────────────────────────────────────────────────────
+  window.addEventListener("keydown", onKeyDown);
   initGame();
   emitStats();
   rafId = requestAnimationFrame(loop);
   return {
     pause() {
-      // Sin dinámica todavía: el estado pausado llega con la entrada y el tráfico.
+      if (paused) return;
+      paused = true;
+      queued = null;
     },
     resume() {
-      // Ver pause().
+      if (!paused) return;
+      paused = false;
+      lastTime = null; // evita un dt gigante tras la pausa
+      queued = null;
     },
     restart() {
       initGame();
+      paused = false;
+      lastTime = null;
       emitStats();
     },
     end() {
       if (over) return;
       over = true;
+      paused = false;
+      queued = null;
       notifyGameOver();
     },
-    setKey() {
-      // La entrada llega en el paso 4.
+    setKey(code: string, down: boolean) {
+      keyChange(code, down);
     },
     destroy() {
       destroyed = true;
       cancelAnimationFrame(rafId);
+      window.removeEventListener("keydown", onKeyDown);
     },
   };
 }
