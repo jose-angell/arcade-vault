@@ -27,6 +27,9 @@
 - [ ] **escudo-urbano** · ESCUDO URBANO · SHOOTER · cyan · M · 2026-12-05 — Defiende seis ciudades de neón interceptando misiles con antimisiles que explotan donde apuntas.
 - [ ] **tormenta-espiral** · TORMENTA ESPIRAL · SHOOTER · magenta · L · 2026-12-05 — Bullet-hell de esquiva fina contra núcleos con patrones en espiral, abanico y anillo; el graze carga el multiplicador.
 - [ ] **galeria-reflejo** · GALERÍA REFLEJO · SHOOTER · yellow · S · 2026-12-05 — Galería de tiro neón con dianas y señuelos que asoman un instante; solo cuenta la precisión.
+- [ ] **cruce-temerario** · CRUCE TEMERARIO · ARCADE · yellow · M · 2026-12-12 — Un erizo noctámbulo cruza vía de tren, carretera y río de troncos y barriles que se hunden hasta las cuatro madrigueras del seto. [game-jam: cruzar la carretera y el río sin convertirte en papilla → specs/game-jam/cruce-temerario/]
+- [ ] **turno-de-cruzar** · TURNO DE CRUZAR · PUZZLE · cyan · M · 2026-12-12 — Puzle por turnos: el tráfico y los troncos solo avanzan cuando el caracol actúa; cruza en el par de turnos que calcula una BFS. [game-jam: cruzar la carretera y el río sin convertirte en papilla → specs/game-jam/turno-de-cruzar/]
+- [ ] **duelo-de-orillas** · DUELO DE ORILLAS · VERSUS · magenta · M · 2026-12-12 — Tu gelatina y una CPU cruzan el mismo campo en sentidos opuestos; gana la ronda quien complete antes tres cruces. [game-jam: cruzar la carretera y el río sin convertirte en papilla → specs/game-jam/duelo-de-orillas/]
 
 ## Mocks sin motor (ya en el catálogo, no proponer como juego nuevo)
 

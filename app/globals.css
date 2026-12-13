@@ -739,6 +739,53 @@ a {
       calc(50% + 96px) calc(50% - 32px) / 26px 26px no-repeat;
   filter: drop-shadow(0 0 8px rgba(255, 46, 77, 0.6));
 }
+/* CRUCE TEMERARIO: río azul noche arriba, asfalto con línea discontinua amarilla y acera abajo, con un erizo ámbar */
+.cover-cruce-temerario {
+  background: linear-gradient(
+    180deg,
+    #061640 0 36%,
+    #0b1230 36% 38%,
+    #181822 38% 82%,
+    #2a2434 82% 100%
+  );
+}
+.cover-cruce-temerario::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    /* línea discontinua del centro de la carretera */
+    repeating-linear-gradient(90deg, var(--yellow) 0 18px, transparent 18px 38px) 0 60% / 100% 4px
+      no-repeat,
+    /* tapas del tronco */ radial-gradient(ellipse, #d9a064 0 28%, #8a5a2b 30% 100%) 20% 14% / 14px
+      22px no-repeat,
+    radial-gradient(ellipse, #d9a064 0 28%, #8a5a2b 30% 100%) 64% 14% / 14px 22px no-repeat,
+    /* cuerpo del tronco */ linear-gradient(180deg, #8a5a2b, #5a3718) 35.7% 14% / 44% 22px no-repeat,
+    /* ondas del agua */
+    repeating-linear-gradient(90deg, rgba(0, 245, 255, 0.22) 0 14px, transparent 14px 46px) 8% 6% /
+      100% 2px no-repeat,
+    repeating-linear-gradient(90deg, rgba(0, 245, 255, 0.16) 0 10px, transparent 10px 38px) 30%
+      31% / 100% 2px no-repeat;
+  filter: drop-shadow(0 0 5px rgba(245, 255, 0, 0.35));
+}
+.cover-cruce-temerario::after {
+  content: "";
+  position: absolute;
+  left: calc(50% - 32px);
+  bottom: 6%;
+  width: 64px;
+  height: 46px;
+  border-radius: 50% 50% 18% 18% / 85% 85% 18% 18%;
+  background:
+    /* ojo */
+    radial-gradient(circle, #1a0f00 0 2px, transparent 2.5px) 86% 56% / 6px 6px no-repeat,
+    /* hocico */ radial-gradient(circle, #1a0f00 0 3px, transparent 3.5px) 98% 76% / 8px 8px
+      no-repeat,
+    /* cara */ radial-gradient(ellipse, #f2d3a2 0 60%, transparent 64%) 100% 90% / 26px 22px
+      no-repeat,
+    /* púas */ repeating-conic-gradient(from 270deg at 42% 100%, #ffb000 0 7deg, #8a4a00 7deg 14deg);
+  filter: drop-shadow(0 0 8px rgba(255, 176, 0, 0.6));
+}
 .cover-glot {
   background: radial-gradient(circle at 50% 50%, #1a002a, #0a0a18);
 }
