@@ -38,3 +38,10 @@ export const TRAIN_SPEED = 700;
 export const TRAIN_WARN_S = 1.5;
 export const TRAIN_MIN_S = 7;
 export const TRAIN_MAX_S = 10;
+
+// Barriles: ciclo de 5 s con 3 s a flote, 0,8 s de aviso parpadeando y el resto hundidos.
+// Cada grupo i se desfasa i × BARREL_PHASE_S segundos.
+export const BARREL_CYCLE_S = 5;
+export const BARREL_FLOAT_S = 3;
+export const BARREL_WARN_S = 0.8;
+export const BARREL_PHASE_S = 2.5;

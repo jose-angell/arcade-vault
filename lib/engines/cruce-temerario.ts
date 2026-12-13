@@ -1,5 +1,9 @@
 import type { EngineCallbacks, GameEngine } from "./types";
 import {
+  BARREL_CYCLE_S,
+  BARREL_FLOAT_S,
+  BARREL_PHASE_S,
+  BARREL_WARN_S,
   CELL,
   COLS,
   DEATH_MS,
@@ -38,6 +42,8 @@ const HEDGEHOG_FACE = "#f2d3a2";
 const DT_CAP_MS = 50;
 const HITBOX = 28; // el erizo y los vehículos miden 28 px de lado a efectos de colisión
 const VEHICLE_H = 26;
+const RIVER_OBJECT_H = 28;
+const BARREL_W = 40;
 const VEHICLE_COLORS: Record<number, string> = {
   8: "#c0553a",
   9: "#00c8d8",
@@ -85,6 +91,7 @@ export function createCruceTemerarioGame(
   let lanes: Lane[] = [];
   let train: Train = { phase: "wait", t: 0, x: 0, dir: 1 };
   let dying: Dying | null = null; // animación «papilla» tras morir
+  let riverT = 0; // segundos de juego: marca el ciclo de hundimiento de los barriles
   let score = 0;
   let lives = START_LIVES;
   let level = 1;
@@ -120,6 +127,7 @@ export function createCruceTemerarioGame(
     player = spawn();
     queued = null;
     dying = null;
+    riverT = 0;
     lanes = LANES.map((def) => ({ def, offset: 0 }));
     train = { phase: "wait", t: trainWait(), x: 0, dir: 1 };
     score = 0;
@@ -275,6 +283,56 @@ export function createCruceTemerarioGame(
     const count = span / def.period;
     return Array.from({ length: count }, (_, i) => mod(offset + i * def.period, span) - def.len);
   }
+  const isRiverRow = (row: number) => row >= RIVER_FIRST_ROW && row <= RIVER_LAST_ROW;
+  // Estado de un grupo de barriles: a flote, avisando (parpadea) o hundido. Los troncos siempre flotan.
+  function barrelState(def: LaneDef, i: number): "afloat" | "warn" | "sunk" {
+    if (!def.sinks) return "afloat";
+    const phase = mod(riverT + i * BARREL_PHASE_S, BARREL_CYCLE_S);
+    if (phase < BARREL_FLOAT_S) return "afloat";
+    return phase < BARREL_FLOAT_S + BARREL_WARN_S ? "warn" : "sunk";
+  }
+  function drawLog(x: number, y: number, len: number) {
+    g.fillStyle = "#6b4423";
+    g.fillRect(x, y, len, RIVER_OBJECT_H);
+    g.fillStyle = "#8a5a2b";
+    g.fillRect(x, y + 3, len, 5);
+    g.fillStyle = "#4e3018";
+    for (let bx = 18; bx < len - 14; bx += 34) g.fillRect(x + bx, y + 14, 14, 2);
+    g.fillStyle = "#d9a064";
+    g.fillRect(x, y, 5, RIVER_OBJECT_H);
+    g.fillRect(x + len - 5, y, 5, RIVER_OBJECT_H);
+  }
+  function drawBarrels(x: number, y: number, len: number, state: "afloat" | "warn" | "sunk") {
+    if (state === "sunk") {
+      // Hundidos: solo queda un reflejo oscuro en el agua.
+      g.fillStyle = "rgba(2, 8, 28, 0.55)";
+      for (let bx = 0; bx < len; bx += BARREL_W) {
+        g.beginPath();
+        g.ellipse(x + bx + BARREL_W / 2, y + RIVER_OBJECT_H / 2, 15, 9, 0, 0, Math.PI * 2);
+        g.fill();
+      }
+      return;
+    }
+    if (state === "warn" && Math.floor(riverT * 8) % 2 === 0) g.globalAlpha = 0.35;
+    for (let bx = 0; bx < len; bx += BARREL_W) {
+      g.fillStyle = "#5a3a1c";
+      g.fillRect(x + bx + 2, y, BARREL_W - 4, RIVER_OBJECT_H);
+      g.fillStyle = "#9a9aa8";
+      g.fillRect(x + bx + 2, y + 5, BARREL_W - 4, 3);
+      g.fillRect(x + bx + 2, y + RIVER_OBJECT_H - 8, BARREL_W - 4, 3);
+    }
+    g.globalAlpha = 1;
+  }
+  function drawRiverObjects() {
+    for (const lane of lanes) {
+      if (lane.def.kind !== "river") continue;
+      const y = lane.def.row * CELL + (CELL - RIVER_OBJECT_H) / 2;
+      laneObjects(lane).forEach((x, i) => {
+        if (lane.def.sinks) drawBarrels(x, y, lane.def.len, barrelState(lane.def, i));
+        else drawLog(x, y, lane.def.len);
+      });
+    }
+  }
   function drawVehicle(def: LaneDef, x: number) {
     const y = def.row * CELL + (CELL - VEHICLE_H) / 2;
     const color = VEHICLE_COLORS[def.row] ?? "#aaaaaa";
@@ -357,6 +415,7 @@ export function createCruceTemerarioGame(
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, W, H);
     drawScene();
+    drawRiverObjects();
     drawTraffic();
     drawTrain();
     if (dying) {
@@ -368,19 +427,24 @@ export function createCruceTemerarioGame(
   }
   // ── Entrada ───────────────────────────────────────────────────────────────
   const isActive = () => !paused && !over;
+  const snapToColumn = (x: number) =>
+    Math.min(W - CELL / 2, Math.max(CELL / 2, Math.round((x - CELL / 2) / CELL) * CELL + CELL / 2));
   // Inicia un salto de una celda. Fuera de la rejilla o por debajo de la acera, se descarta.
   function startHop(code: string) {
     const d = DIRS[code];
     if (!d) return;
-    const col = Math.floor(player.x / CELL);
-    const toCol = col + d.x;
     const toRow = player.row + d.y;
-    if (toCol < 0 || toCol >= COLS || toRow > LOWEST_ROW || toRow < HIGHEST_ROW) return;
+    if (toRow > LOWEST_ROW || toRow < HIGHEST_ROW) return;
+    // Los saltos laterales no sacan al erizo de las columnas 0..19.
+    const sideX = player.x + d.x * CELL;
+    if (d.x !== 0 && (sideX < CELL / 2 || sideX > W - CELL / 2)) return;
+    // En el río x es continua; al saltar a tierra se redondea a la columna más cercana.
+    const toX = isRiverRow(toRow) ? sideX : snapToColumn(sideX);
     player.facing = d;
     player.hop = {
       fromX: player.x,
       fromY: player.row * CELL + CELL / 2,
-      toX: toCol * CELL + CELL / 2,
+      toX,
       toY: toRow * CELL + CELL / 2,
       t: 0,
     };
@@ -444,6 +508,19 @@ export function createCruceTemerarioGame(
     }
     return train.phase === "pass" && overlapsRow(x, y, TRAIN_ROW, train.x, train.x + TRAIN_LEN);
   }
+  // Objeto del carril de río bajo el centro del erizo: devuelve su índice o −1.
+  function supportIndex(lane: Lane, x: number) {
+    return laneObjects(lane).findIndex((lx) => x >= lx && x <= lx + lane.def.len);
+  }
+  // En el río el erizo se ahoga sin objeto bajo el centro, sobre barriles hundidos o fuera de 0..800.
+  function drowns() {
+    if (player.hop || !isRiverRow(player.row)) return false;
+    if (player.x < 0 || player.x > W) return true;
+    const lane = lanes.find((l) => l.def.row === player.row);
+    if (!lane) return true;
+    const i = supportIndex(lane, player.x);
+    return i < 0 || barrelState(lane.def, i) === "sunk";
+  }
   function die() {
     if (dying) return;
     const { x, y } = renderPos();
@@ -452,7 +529,13 @@ export function createCruceTemerarioGame(
     queued = null;
   }
   function update(dt: number) {
+    riverT += dt;
     updateLanes(dt);
+    // Sobre el río, el objeto que sostiene al erizo lo arrastra con su velocidad.
+    if (!dying && !player.hop && isRiverRow(player.row)) {
+      const lane = lanes.find((l) => l.def.row === player.row);
+      if (lane) player.x += lane.def.speed * mult() * dt;
+    }
     updateTrain(dt);
     if (dying) {
       dying.t += dt * 1000;
@@ -476,7 +559,7 @@ export function createCruceTemerarioGame(
         if (next) startHop(next);
       }
     }
-    if (hitByTraffic()) die();
+    if (drowns() || hitByTraffic()) die();
   }
   // ── Loop principal ────────────────────────────────────────────────────────
   function loop(ts: number) {
