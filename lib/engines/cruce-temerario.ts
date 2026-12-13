@@ -33,6 +33,9 @@ const STEP_POINTS = 10; // por cada fila nueva del intento
 const HOME_POINTS = 50; // + 5 por segundo entero restante
 const TIME_POINTS = 5;
 const LEVEL_POINTS = 1000; // × nivel al llenar las 4 madrigueras
+const LOW_TIME_S = 8; // por debajo, la barra de tiempo pasa a roja
+const BANNER_S = 1.2; // duración del aviso NIVEL N
+const TIME_BAR_ROW = ROWS - 1;
 const HEDGE_ROW = 1;
 const RIVER_FIRST_ROW = 2;
 const RIVER_LAST_ROW = 6;
@@ -99,6 +102,7 @@ export function createCruceTemerarioGame(
   let homes: boolean[] = HOME_COLS.map(() => false); // madrigueras ocupadas
   let timeLeft = ATTEMPT_S; // segundos que le quedan al intento
   let bestRow = START.row; // fila más cercana al seto alcanzada en este intento
+  let bannerT = 0; // segundos que le quedan al aviso NIVEL N
   let score = 0;
   let lives = START_LIVES;
   let level = 1;
@@ -138,6 +142,7 @@ export function createCruceTemerarioGame(
     homes = HOME_COLS.map(() => false);
     timeLeft = ATTEMPT_S;
     bestRow = START.row;
+    bannerT = 0;
     lanes = LANES.map((def) => ({ def, offset: 0 }));
     train = { phase: "wait", t: trainWait(), x: 0, dir: 1 };
     score = 0;
@@ -427,6 +432,59 @@ export function createCruceTemerarioGame(
     g.arc(d.x, d.y, 6 + k * 9, 0, Math.PI * 2);
     g.fill();
   }
+  // HUD de la fila 0: Score a la izquierda, Nivel en el centro y un erizo pequeño por vida a la derecha.
+  function drawHud() {
+    g.fillStyle = "#fff";
+    g.font = "bold 18px monospace";
+    g.textBaseline = "middle";
+    g.textAlign = "left";
+    g.fillText(`Score: ${Math.min(score, MAX_SCORE)}`, 10, CELL / 2);
+    g.textAlign = "center";
+    g.fillText(`Nivel: ${level}`, W / 2, CELL / 2);
+    for (let i = 0; i < lives; i++) {
+      g.save();
+      g.translate(W - 24 - i * 34, CELL / 2);
+      g.scale(0.55, 0.55);
+      drawHedgehog(0, 0, { x: 0, y: -1 });
+      g.restore();
+    }
+  }
+  // Barra de tiempo de la fila 14: amarilla y roja por debajo de 8 s.
+  function drawTimeBar() {
+    const y = rowY(TIME_BAR_ROW) + CELL / 2;
+    const x0 = 100;
+    const full = W - x0 - 12;
+    g.fillStyle = "#fff";
+    g.font = "bold 16px monospace";
+    g.textBaseline = "middle";
+    g.textAlign = "left";
+    g.fillText("TIEMPO", 10, y);
+    g.fillStyle = "#1c1c28";
+    g.fillRect(x0, y - 8, full, 16);
+    g.fillStyle = timeLeft < LOW_TIME_S ? "#ff3030" : "#f5ff00";
+    g.fillRect(x0, y - 8, full * Math.max(0, Math.min(1, timeLeft / ATTEMPT_S)), 16);
+  }
+  // Aviso NIVEL N sobre la escena; el juego sigue mientras se ve.
+  function drawBanner() {
+    g.fillStyle = "rgba(0, 0, 0, 0.5)";
+    g.fillRect(0, H / 2 - 40, W, 80);
+    g.fillStyle = "#f5ff00";
+    g.font = "bold 44px monospace";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText(`NIVEL ${level}`, W / 2, H / 2);
+  }
+  function drawEndOverlay() {
+    g.fillStyle = "rgba(0, 0, 0, 0.6)";
+    g.fillRect(0, 0, W, H);
+    g.fillStyle = "#fff";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.font = "bold 64px monospace";
+    g.fillText("GAME OVER", W / 2, H / 2 - 30);
+    g.font = "bold 24px monospace";
+    g.fillText(`PUNTAJE: ${Math.min(score, MAX_SCORE)}`, W / 2, H / 2 + 30);
+  }
   function draw() {
     // Lienzo lógico 800×600 a escala 1:1; el bitmap real (× DPR) lo fija el componente.
     const dpr = window.devicePixelRatio || 1;
@@ -438,10 +496,14 @@ export function createCruceTemerarioGame(
     drawTrain();
     if (dying) {
       drawSplat(dying);
-      return;
+    } else if (!(over && lives <= 0)) {
+      const pos = renderPos();
+      drawHedgehog(pos.x, pos.y, player.facing);
     }
-    const pos = renderPos();
-    drawHedgehog(pos.x, pos.y, player.facing);
+    drawHud();
+    drawTimeBar();
+    if (bannerT > 0) drawBanner();
+    if (over) drawEndOverlay();
   }
   // ── Entrada ───────────────────────────────────────────────────────────────
   const isActive = () => !paused && !over;
@@ -564,6 +626,7 @@ export function createCruceTemerarioGame(
       addScore(LEVEL_POINTS * level);
       homes = HOME_COLS.map(() => false);
       level++;
+      bannerT = BANNER_S; // el juego no se detiene mientras se muestra
     }
     resetAttempt();
   }
@@ -584,6 +647,7 @@ export function createCruceTemerarioGame(
   }
   function update(dt: number) {
     riverT += dt;
+    bannerT = Math.max(0, bannerT - dt);
     updateLanes(dt);
     // Sobre el río, el objeto que sostiene al erizo lo arrastra con su velocidad.
     if (!dying && !player.hop && isRiverRow(player.row)) {
