@@ -1,5 +1,6 @@
 import type { EngineCallbacks, GameEngine } from "./types";
 import {
+  ATTEMPT_S,
   BARREL_CYCLE_S,
   BARREL_FLOAT_S,
   BARREL_PHASE_S,
@@ -28,6 +29,10 @@ const W = COLS * CELL; // 800
 const H = ROWS * CELL; // 600
 const MAX_SCORE = 10_000_000;
 const START_LIVES = 3;
+const STEP_POINTS = 10; // por cada fila nueva del intento
+const HOME_POINTS = 50; // + 5 por segundo entero restante
+const TIME_POINTS = 5;
+const LEVEL_POINTS = 1000; // × nivel al llenar las 4 madrigueras
 const HEDGE_ROW = 1;
 const RIVER_FIRST_ROW = 2;
 const RIVER_LAST_ROW = 6;
@@ -51,7 +56,6 @@ const VEHICLE_COLORS: Record<number, string> = {
   11: "#e040a0",
 };
 const LOWEST_ROW = START.row; // no se puede bajar de la acera de salida
-const HIGHEST_ROW = HEDGE_ROW + 1; // el seto (fila 1) y sus madrigueras llegan con el paso 7
 // Flechas y WASD; la botonera táctil entra por setKey con los códigos de las flechas.
 const DIRS: Record<string, Facing> = {
   ArrowUp: { x: 0, y: -1 },
@@ -92,6 +96,9 @@ export function createCruceTemerarioGame(
   let train: Train = { phase: "wait", t: 0, x: 0, dir: 1 };
   let dying: Dying | null = null; // animación «papilla» tras morir
   let riverT = 0; // segundos de juego: marca el ciclo de hundimiento de los barriles
+  let homes: boolean[] = HOME_COLS.map(() => false); // madrigueras ocupadas
+  let timeLeft = ATTEMPT_S; // segundos que le quedan al intento
+  let bestRow = START.row; // fila más cercana al seto alcanzada en este intento
   let score = 0;
   let lives = START_LIVES;
   let level = 1;
@@ -128,6 +135,9 @@ export function createCruceTemerarioGame(
     queued = null;
     dying = null;
     riverT = 0;
+    homes = HOME_COLS.map(() => false);
+    timeLeft = ATTEMPT_S;
+    bestRow = START.row;
     lanes = LANES.map((def) => ({ def, offset: 0 }));
     train = { phase: "wait", t: trainWait(), x: 0, dir: 1 };
     score = 0;
@@ -150,16 +160,24 @@ export function createCruceTemerarioGame(
     }
     // Cuatro madrigueras: arcos negros.
     g.fillStyle = "#050805";
-    for (const col of HOME_COLS) {
+    HOME_COLS.forEach((col, i) => {
       const cx = col * CELL + CELL / 2;
       const top = rowY(HEDGE_ROW) + 14;
+      g.fillStyle = "#050805";
       g.beginPath();
       g.arc(cx, top, 16, Math.PI, 0);
       g.lineTo(cx + 16, rowY(HEDGE_ROW + 1));
       g.lineTo(cx - 16, rowY(HEDGE_ROW + 1));
       g.closePath();
       g.fill();
-    }
+      if (!homes[i]) return;
+      // Madriguera ocupada: erizo dormido, más pequeño, mirando al frente.
+      g.save();
+      g.translate(cx, rowY(HEDGE_ROW) + 26);
+      g.scale(0.62, 0.62);
+      drawHedgehog(0, 0, { x: 0, y: 1 });
+      g.restore();
+    });
   }
   function drawRiver() {
     const rows = RIVER_LAST_ROW - RIVER_FIRST_ROW + 1;
@@ -427,6 +445,7 @@ export function createCruceTemerarioGame(
   }
   // ── Entrada ───────────────────────────────────────────────────────────────
   const isActive = () => !paused && !over;
+  const homeIndex = (x: number) => HOME_COLS.indexOf(Math.round((x - CELL / 2) / CELL));
   const snapToColumn = (x: number) =>
     Math.min(W - CELL / 2, Math.max(CELL / 2, Math.round((x - CELL / 2) / CELL) * CELL + CELL / 2));
   // Inicia un salto de una celda. Fuera de la rejilla o por debajo de la acera, se descarta.
@@ -434,12 +453,17 @@ export function createCruceTemerarioGame(
     const d = DIRS[code];
     if (!d) return;
     const toRow = player.row + d.y;
-    if (toRow > LOWEST_ROW || toRow < HIGHEST_ROW) return;
+    if (toRow > LOWEST_ROW || toRow < HEDGE_ROW) return;
     // Los saltos laterales no sacan al erizo de las columnas 0..19.
     const sideX = player.x + d.x * CELL;
     if (d.x !== 0 && (sideX < CELL / 2 || sideX > W - CELL / 2)) return;
     // En el río x es continua; al saltar a tierra se redondea a la columna más cercana.
     const toX = isRiverRow(toRow) ? sideX : snapToColumn(sideX);
+    // Al seto solo se entra por una madriguera libre; si no, el salto se descarta.
+    if (toRow === HEDGE_ROW) {
+      const home = homeIndex(toX);
+      if (home < 0 || homes[home]) return;
+    }
     player.facing = d;
     player.hop = {
       fromX: player.x,
@@ -521,6 +545,36 @@ export function createCruceTemerarioGame(
     const i = supportIndex(lane, player.x);
     return i < 0 || barrelState(lane.def, i) === "sunk";
   }
+  const addScore = (points: number) => {
+    score = Math.min(score + points, MAX_SCORE);
+  };
+  // Nuevo intento: el erizo vuelve a la salida con 30 s y sin filas ganadas.
+  function resetAttempt() {
+    player = spawn();
+    queued = null;
+    timeLeft = ATTEMPT_S;
+    bestRow = START.row;
+  }
+  // Ocupa la madriguera. La cuarta vacía el seto, sube el nivel y acelera todo.
+  function enterHome() {
+    const home = homeIndex(player.x);
+    homes[home] = true;
+    addScore(HOME_POINTS + TIME_POINTS * Math.floor(timeLeft));
+    if (homes.every(Boolean)) {
+      addScore(LEVEL_POINTS * level);
+      homes = HOME_COLS.map(() => false);
+      level++;
+    }
+    resetAttempt();
+  }
+  // Al aterrizar: +10 por cada fila nueva del intento y, en el seto, entrada a la madriguera.
+  function arrive() {
+    if (player.row < bestRow) {
+      bestRow = player.row;
+      addScore(STEP_POINTS);
+    }
+    if (player.row === HEDGE_ROW) enterHome();
+  }
   function die() {
     if (dying) return;
     const { x, y } = renderPos();
@@ -538,12 +592,20 @@ export function createCruceTemerarioGame(
     }
     updateTrain(dt);
     if (dying) {
+      // El tiempo del intento queda congelado mientras dura la animación.
       dying.t += dt * 1000;
-      // Las vidas y el fin de partida llegan con el paso 7: por ahora reaparece en la salida.
       if (dying.t >= DEATH_MS) {
         dying = null;
-        player = spawn();
+        lives--;
+        if (lives <= 0) over = true;
+        else resetAttempt();
       }
+      return;
+    }
+    timeLeft -= dt;
+    if (timeLeft <= 0) {
+      timeLeft = 0;
+      die();
       return;
     }
     const hop = player.hop;
@@ -554,6 +616,7 @@ export function createCruceTemerarioGame(
         player.x = hop.toX;
         player.row = Math.round((hop.toY - CELL / 2) / CELL);
         player.hop = null;
+        arrive();
         const next = queued;
         queued = null;
         if (next) startHop(next);
