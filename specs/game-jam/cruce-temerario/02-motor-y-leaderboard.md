@@ -1,6 +1,6 @@
 # SPEC GJ cruce-temerario 02 — Juego CRUCE TEMERARIO jugable con leaderboard
 
-> **Estado:** borrador
+> **Estado:** aprobado
 > **Depende de:** SPEC 05, SPEC 06, `specs/game-jam/cruce-temerario/01-catalogo-y-portada.md`
 > **Fecha:** 2026-12-12
 > **Objetivo:** Crear CRUCE TEMERARIO, un erizo que cruza vía, carretera y río hasta cuatro madrigueras, como motor TypeScript en el CRT de `/juegos/cruce-temerario/jugar`, con HUD real y leaderboard en Supabase.
