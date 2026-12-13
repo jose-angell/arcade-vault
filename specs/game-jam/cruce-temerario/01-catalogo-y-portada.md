@@ -1,6 +1,6 @@
 # SPEC GJ cruce-temerario 01 — CRUCE TEMERARIO: catálogo y portada
 
-> **Estado:** aprobado
+> **Estado:** implementado
 > **Depende de:** SPEC 05, SPEC 06
 > **Fecha:** 2026-12-12
 > **Objetivo:** Dar de alta CRUCE TEMERARIO en el catálogo de Supabase, al final de la biblioteca y con su portada `.cover-cruce-temerario`, todavía sin motor.
@@ -78,16 +78,16 @@ Portada en `app/globals.css`, con la misma estructura que `.cover-culebra` (fond
 
 ## Criterios de aceptación
 
-- [ ] `npm run build` y `npm run lint` terminan sin errores.
-- [ ] `public.games` tiene una fila `cruce-temerario` con `cat` `ARCADE`, `color` `yellow` y `cover` `cover-cruce-temerario`.
-- [ ] El `sort_order` de `cruce-temerario` es mayor que el de cualquier otro juego.
-- [ ] La biblioteca muestra CRUCE TEMERARIO en la última posición con la portada `.cover-cruce-temerario`.
-- [ ] La portada muestra asfalto con línea discontinua amarilla, río con tronco y un erizo ámbar, sin imágenes externas.
-- [ ] `/juegos/cruce-temerario` muestra el título, la descripción larga y un top 10 vacío.
-- [ ] `/juegos/cruce-temerario/jugar` muestra la arena mock y su guardado simulado.
-- [ ] `get_advisors` de seguridad no reporta avisos nuevos tras la migración.
-- [ ] Los demás juegos, incluido el mock `ranaria`, siguen en la biblioteca con su portada y su orden.
-- [ ] `/juegos/rompemuros/jugar` sigue cargando su motor real.
+- [x] `npm run build` y `npm run lint` terminan sin errores.
+- [x] `public.games` tiene una fila `cruce-temerario` con `cat` `ARCADE`, `color` `yellow` y `cover` `cover-cruce-temerario`.
+- [x] El `sort_order` de `cruce-temerario` es mayor que el de cualquier otro juego.
+- [x] La biblioteca muestra CRUCE TEMERARIO en la última posición con la portada `.cover-cruce-temerario`.
+- [x] La portada muestra asfalto con línea discontinua amarilla, río con tronco y un erizo ámbar, sin imágenes externas.
+- [x] `/juegos/cruce-temerario` muestra el título, la descripción larga y un top 10 vacío.
+- [x] `/juegos/cruce-temerario/jugar` muestra la arena mock y su guardado simulado.
+- [x] `get_advisors` de seguridad no reporta avisos nuevos tras la migración.
+- [x] Los demás juegos, incluido el mock `ranaria`, siguen en la biblioteca con su portada y su orden.
+- [x] `/juegos/rompemuros/jugar` sigue cargando su motor real.
 
 ## Decisiones
 
