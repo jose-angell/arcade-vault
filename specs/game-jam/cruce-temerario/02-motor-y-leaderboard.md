@@ -1,6 +1,6 @@
 # SPEC GJ cruce-temerario 02 — Juego CRUCE TEMERARIO jugable con leaderboard
 
-> **Estado:** aprobado
+> **Estado:** implementado
 > **Depende de:** SPEC 05, SPEC 06, `specs/game-jam/cruce-temerario/01-catalogo-y-portada.md`
 > **Fecha:** 2026-12-12
 > **Objetivo:** Crear CRUCE TEMERARIO, un erizo que cruza vía, carretera y río hasta cuatro madrigueras, como motor TypeScript en el CRT de `/juegos/cruce-temerario/jugar`, con HUD real y leaderboard en Supabase.
@@ -170,38 +170,38 @@ Convenciones del motor:
 
 ## Criterios de aceptación
 
-- [ ] `npm run build` y `npm run lint` terminan sin errores.
-- [ ] En `/juegos/cruce-temerario/jugar` el CRT muestra las 15 filas descritas: HUD, seto con 4 madrigueras, 5 carriles de río, mediana, 4 carriles de carretera, vía, acera y barra de tiempo.
-- [ ] El erizo empieza en la columna 10 de la fila 13.
-- [ ] Cada pulsación de flecha, WASD o botón de la botonera mueve el erizo exactamente una celda.
-- [ ] Mantener pulsada una tecla no encadena saltos.
-- [ ] El erizo no sale por los laterales ni baja de la acera.
-- [ ] Tocar cualquier vehículo mata al erizo y muestra la animación «papilla».
-- [ ] El semáforo de la vía parpadea en rojo 1,5 s antes de cada tren, y el tren mata al erizo si lo toca.
-- [ ] Sobre un tronco, el erizo se desplaza con él.
-- [ ] Aterrizar en el agua o estar sobre un barril hundido ahoga al erizo.
-- [ ] Ser arrastrado fuera del borde del río mata al erizo.
-- [ ] Saltar al seto fuera de una madriguera libre deja al erizo donde estaba, sin morir.
-- [ ] Entrar en una madriguera suma 50 + 5 × segundos restantes y la muestra ocupada.
-- [ ] Llenar las 4 madrigueras suma 1000 × nivel, vacía el seto, sube el nivel y el tráfico va un 12 % más rápido.
-- [ ] Agotar los 30 s del intento cuesta una vida.
-- [ ] Avanzar a una fila nueva del intento suma exactamente 10 puntos, y volver a ella tras retroceder no suma.
-- [ ] Al perder la tercera vida, el canvas dibuja GAME OVER / PUNTAJE: N y se abre el modal con la misma puntuación.
-- [ ] El canvas es nítido con `devicePixelRatio` 2 y llena el `.crt-screen` sin deformarse.
-- [ ] El HUD de la plataforma (Puntuación, Vidas, Nivel) coincide con el del canvas.
-- [ ] PAUSA congela el juego y REANUDAR continúa sin saltos. `P` y `Esc` hacen lo mismo.
-- [ ] Un salto pulsado en pausa no se aplica al reanudar.
-- [ ] Cambiar de pestaña o de ventana pausa el juego automáticamente.
-- [ ] FIN abre el modal con la puntuación actual y el juego deja de responder a teclas.
-- [ ] JUGAR DE NUEVO empieza una partida con 0 puntos, 3 vidas, nivel 01 y el seto vacío.
-- [ ] Escribir en el input de iniciales del modal (incluidas W, A, S y D) no mueve el erizo.
-- [ ] Las flechas no hacen scroll de la página mientras se juega.
-- [ ] Con emulación táctil aparece la botonera ▲ ◀ ▼ ▶ y funciona. En escritorio no aparece. La leyenda `↑ W · ← A · ↓ S · → D SALTAR · P PAUSA` se ve bajo el CRT.
-- [ ] Al salir con SALIR y volver a entrar hay una sola instancia, también en dev con Strict Mode, y sin errores en consola.
-- [ ] Guardar con iniciales `TEST_01` muestra ▸ PUNTUACIÓN GUARDADA_ y la fila aparece en el salón y en `/juegos/cruce-temerario` sin reiniciar el servidor.
-- [ ] Tras guardar, el récord y las partidas de CRUCE TEMERARIO en la tarjeta y el detalle reflejan la nueva fila.
-- [ ] Los juegos mock (p. ej. `/juegos/gloton/jugar` y `/juegos/ranaria/jugar`) siguen con la arena mock y el guardado simulado.
-- [ ] La consola no muestra errores de hidratación en `/juegos/cruce-temerario/jugar`.
+- [x] `npm run build` y `npm run lint` terminan sin errores.
+- [x] En `/juegos/cruce-temerario/jugar` el CRT muestra las 15 filas descritas: HUD, seto con 4 madrigueras, 5 carriles de río, mediana, 4 carriles de carretera, vía, acera y barra de tiempo.
+- [x] El erizo empieza en la columna 10 de la fila 13.
+- [x] Cada pulsación de flecha, WASD o botón de la botonera mueve el erizo exactamente una celda.
+- [x] Mantener pulsada una tecla no encadena saltos.
+- [x] El erizo no sale por los laterales ni baja de la acera.
+- [x] Tocar cualquier vehículo mata al erizo y muestra la animación «papilla».
+- [x] El semáforo de la vía parpadea en rojo 1,5 s antes de cada tren, y el tren mata al erizo si lo toca.
+- [x] Sobre un tronco, el erizo se desplaza con él.
+- [x] Aterrizar en el agua o estar sobre un barril hundido ahoga al erizo.
+- [x] Ser arrastrado fuera del borde del río mata al erizo.
+- [x] Saltar al seto fuera de una madriguera libre deja al erizo donde estaba, sin morir.
+- [x] Entrar en una madriguera suma 50 + 5 × segundos restantes y la muestra ocupada.
+- [x] Llenar las 4 madrigueras suma 1000 × nivel, vacía el seto, sube el nivel y el tráfico va un 12 % más rápido.
+- [x] Agotar los 30 s del intento cuesta una vida.
+- [x] Avanzar a una fila nueva del intento suma exactamente 10 puntos, y volver a ella tras retroceder no suma.
+- [x] Al perder la tercera vida, el canvas dibuja GAME OVER / PUNTAJE: N y se abre el modal con la misma puntuación.
+- [x] El canvas es nítido con `devicePixelRatio` 2 y llena el `.crt-screen` sin deformarse.
+- [x] El HUD de la plataforma (Puntuación, Vidas, Nivel) coincide con el del canvas.
+- [x] PAUSA congela el juego y REANUDAR continúa sin saltos. `P` y `Esc` hacen lo mismo.
+- [x] Un salto pulsado en pausa no se aplica al reanudar.
+- [x] Cambiar de pestaña o de ventana pausa el juego automáticamente.
+- [x] FIN abre el modal con la puntuación actual y el juego deja de responder a teclas.
+- [x] JUGAR DE NUEVO empieza una partida con 0 puntos, 3 vidas, nivel 01 y el seto vacío.
+- [x] Escribir en el input de iniciales del modal (incluidas W, A, S y D) no mueve el erizo.
+- [x] Las flechas no hacen scroll de la página mientras se juega.
+- [x] Con emulación táctil aparece la botonera ▲ ◀ ▼ ▶ y funciona. En escritorio no aparece. La leyenda `↑ W · ← A · ↓ S · → D SALTAR · P PAUSA` se ve bajo el CRT.
+- [x] Al salir con SALIR y volver a entrar hay una sola instancia, también en dev con Strict Mode, y sin errores en consola.
+- [x] Guardar con iniciales `TEST_01` muestra ▸ PUNTUACIÓN GUARDADA_ y la fila aparece en el salón y en `/juegos/cruce-temerario` sin reiniciar el servidor.
+- [x] Tras guardar, el récord y las partidas de CRUCE TEMERARIO en la tarjeta y el detalle reflejan la nueva fila.
+- [x] Los juegos mock (p. ej. `/juegos/gloton/jugar` y `/juegos/ranaria/jugar`) siguen con la arena mock y el guardado simulado.
+- [x] La consola no muestra errores de hidratación en `/juegos/cruce-temerario/jugar`.
 
 ## Decisiones
 
