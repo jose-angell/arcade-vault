@@ -1,5 +1,23 @@
 import type { EngineCallbacks, GameEngine } from "./types";
-import { CELL, COLS, HOME_COLS, HOP_MS, ROWS, START, TRAIN_ROW } from "./cruce-temerario-data";
+import {
+  CELL,
+  COLS,
+  DEATH_MS,
+  HOME_COLS,
+  HOP_MS,
+  LANES,
+  MAX_MULT,
+  ROWS,
+  SPEED_STEP,
+  START,
+  TRAIN_LEN,
+  TRAIN_MAX_S,
+  TRAIN_MIN_S,
+  TRAIN_ROW,
+  TRAIN_SPEED,
+  TRAIN_WARN_S,
+  type LaneDef,
+} from "./cruce-temerario-data";
 // Motor CRUCE TEMERARIO: mecánicas definidas en specs/game-jam/cruce-temerario/02-motor-y-leaderboard.md.
 // Sin globales: todo el estado vive dentro de cada instancia creada por createCruceTemerarioGame.
 const W = COLS * CELL; // 800
@@ -18,6 +36,14 @@ const HEDGEHOG_BODY = "#7a4a21";
 const HEDGEHOG_QUILL = "#ffb000";
 const HEDGEHOG_FACE = "#f2d3a2";
 const DT_CAP_MS = 50;
+const HITBOX = 28; // el erizo y los vehículos miden 28 px de lado a efectos de colisión
+const VEHICLE_H = 26;
+const VEHICLE_COLORS: Record<number, string> = {
+  8: "#c0553a",
+  9: "#00c8d8",
+  10: "#4fae3c",
+  11: "#e040a0",
+};
 const LOWEST_ROW = START.row; // no se puede bajar de la acera de salida
 const HIGHEST_ROW = HEDGE_ROW + 1; // el seto (fila 1) y sus madrigueras llegan con el paso 7
 // Flechas y WASD; la botonera táctil entra por setKey con los códigos de las flechas.
@@ -34,6 +60,12 @@ const DIRS: Record<string, Facing> = {
 type Facing = { x: number; y: number };
 type Hop = { fromX: number; fromY: number; toX: number; toY: number; t: number };
 type Player = { x: number; row: number; facing: Facing; hop: Hop | null };
+type Lane = { def: LaneDef; offset: number };
+type Train = { phase: "wait" | "warn" | "pass"; t: number; x: number; dir: 1 | -1 };
+type Dying = { x: number; y: number; t: number };
+const mod = (a: number, n: number) => ((a % n) + n) % n;
+// Distancia total que recorre un objeto del carril antes de repetirse: múltiplo de period que cubre 800 + len.
+const laneSpan = (def: LaneDef) => def.period * Math.ceil((W + def.len) / def.period);
 export function createCruceTemerarioGame(
   canvas: HTMLCanvasElement,
   cb: EngineCallbacks,
@@ -50,6 +82,9 @@ export function createCruceTemerarioGame(
   });
   let player = spawn();
   let queued: string | null = null; // como mucho un salto en cola durante la animación
+  let lanes: Lane[] = [];
+  let train: Train = { phase: "wait", t: 0, x: 0, dir: 1 };
+  let dying: Dying | null = null; // animación «papilla» tras morir
   let score = 0;
   let lives = START_LIVES;
   let level = 1;
@@ -78,9 +113,15 @@ export function createCruceTemerarioGame(
     cb.onGameOver(Math.min(score, MAX_SCORE));
   }
   // ── Partida ───────────────────────────────────────────────────────────────
+  // mult = min(MAX_MULT, 1 + SPEED_STEP × (nivel − 1)): acelera carriles y reduce la espera del tren.
+  const mult = () => Math.min(MAX_MULT, 1 + SPEED_STEP * (level - 1));
+  const trainWait = () => (TRAIN_MIN_S + Math.random() * (TRAIN_MAX_S - TRAIN_MIN_S)) / mult();
   function initGame() {
     player = spawn();
     queued = null;
+    dying = null;
+    lanes = LANES.map((def) => ({ def, offset: 0 }));
+    train = { phase: "wait", t: trainWait(), x: 0, dir: 1 };
     score = 0;
     lives = START_LIVES;
     level = 1;
@@ -227,12 +268,101 @@ export function createCruceTemerarioGame(
     const k = Math.min(1, hop.t / HOP_MS);
     return { x: hop.fromX + (hop.toX - hop.fromX) * k, y: hop.fromY + (hop.toY - hop.fromY) * k };
   }
+  // Posiciones x (borde izquierdo) de los objetos de un carril.
+  function laneObjects(lane: Lane): number[] {
+    const { def, offset } = lane;
+    const span = laneSpan(def);
+    const count = span / def.period;
+    return Array.from({ length: count }, (_, i) => mod(offset + i * def.period, span) - def.len);
+  }
+  function drawVehicle(def: LaneDef, x: number) {
+    const y = def.row * CELL + (CELL - VEHICLE_H) / 2;
+    const color = VEHICLE_COLORS[def.row] ?? "#aaaaaa";
+    g.fillStyle = color;
+    g.fillRect(x, y, def.len, VEHICLE_H);
+    // Cabina más clara en el lado de avance y faros amarillos.
+    const front = def.speed > 0 ? x + def.len : x;
+    const dir = def.speed > 0 ? 1 : -1;
+    g.fillStyle = "rgba(255, 255, 255, 0.22)";
+    g.fillRect(
+      dir > 0 ? front - Math.min(24, def.len * 0.4) : front,
+      y,
+      Math.min(24, def.len * 0.4),
+      VEHICLE_H,
+    );
+    g.fillStyle = "#ffe14a";
+    g.fillRect(front - (dir > 0 ? 4 : 0), y + 3, 4, 5);
+    g.fillRect(front - (dir > 0 ? 4 : 0), y + VEHICLE_H - 8, 4, 5);
+  }
+  function drawTraffic() {
+    for (const lane of lanes) {
+      if (lane.def.kind !== "road") continue;
+      for (const x of laneObjects(lane)) drawVehicle(lane.def, x);
+    }
+  }
+  function drawTrain() {
+    const y = rowY(TRAIN_ROW);
+    if (train.phase === "warn") {
+      // Semáforo rojo parpadeante a la izquierda de la vía.
+      const on = Math.floor(train.t * 6) % 2 === 0;
+      const halo = g.createRadialGradient(14, y + CELL / 2, 1, 14, y + CELL / 2, 22);
+      halo.addColorStop(0, "rgba(255, 40, 40, 0.5)");
+      halo.addColorStop(1, "rgba(255, 40, 40, 0)");
+      if (on) {
+        g.fillStyle = halo;
+        g.fillRect(0, y, 40, CELL);
+      }
+      g.fillStyle = "#26262e";
+      g.fillRect(6, y + 4, 16, CELL - 8);
+      g.fillStyle = on ? "#ff2a2a" : "#5a1414";
+      g.beginPath();
+      g.arc(14, y + 13, 4, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = on ? "#5a1414" : "#ff2a2a";
+      g.beginPath();
+      g.arc(14, y + CELL - 13, 4, 0, Math.PI * 2);
+      g.fill();
+    }
+    if (train.phase !== "pass") return;
+    g.fillStyle = "#8a8d98";
+    g.fillRect(train.x, y + 5, TRAIN_LEN, CELL - 10);
+    g.fillStyle = "#5d606b";
+    g.fillRect(train.x, y + CELL - 13, TRAIN_LEN, 3);
+    // Ventanas iluminadas.
+    g.fillStyle = "#ffd36b";
+    for (let wx = 14; wx < TRAIN_LEN - 20; wx += 40) g.fillRect(train.x + wx, y + 11, 22, 10);
+    // Morro del tren, en el lado de avance.
+    g.fillStyle = "#c0392b";
+    g.fillRect(train.dir > 0 ? train.x + TRAIN_LEN - 8 : train.x, y + 5, 8, CELL - 10);
+  }
+  // Manchas ámbar que se expanden en el punto donde murió el erizo.
+  function drawSplat(d: Dying) {
+    const k = Math.min(1, d.t / DEATH_MS);
+    g.fillStyle = `rgba(255, 176, 0, ${(1 - k * 0.7).toFixed(2)})`;
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2 + 0.4;
+      const dist = 6 + k * (16 + (i % 3) * 6);
+      const r = 3 + k * (4 + (i % 2) * 3);
+      g.beginPath();
+      g.arc(d.x + Math.cos(a) * dist, d.y + Math.sin(a) * dist, r, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.beginPath();
+    g.arc(d.x, d.y, 6 + k * 9, 0, Math.PI * 2);
+    g.fill();
+  }
   function draw() {
     // Lienzo lógico 800×600 a escala 1:1; el bitmap real (× DPR) lo fija el componente.
     const dpr = window.devicePixelRatio || 1;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, W, H);
     drawScene();
+    drawTraffic();
+    drawTrain();
+    if (dying) {
+      drawSplat(dying);
+      return;
+    }
     const pos = renderPos();
     drawHedgehog(pos.x, pos.y, player.facing);
   }
@@ -257,7 +387,7 @@ export function createCruceTemerarioGame(
   }
   // Teclado y botonera táctil entran por aquí, así se comportan igual.
   function keyChange(code: string, down: boolean) {
-    if (!down || !isActive() || !(code in DIRS)) return;
+    if (!down || !isActive() || dying || !(code in DIRS)) return;
     if (player.hop) {
       if (queued === null) queued = code;
       return;
@@ -274,18 +404,79 @@ export function createCruceTemerarioGame(
     keyChange(e.code, true);
   };
   // ── Actualización ─────────────────────────────────────────────────────────
-  function update(dt: number) {
-    const hop = player.hop;
-    if (!hop) return;
-    hop.t += dt * 1000;
-    if (hop.t < HOP_MS) return;
-    // Aterriza: fija la celda y encadena el salto en cola, si lo hay.
-    player.x = hop.toX;
-    player.row = Math.round((hop.toY - CELL / 2) / CELL);
+  function updateLanes(dt: number) {
+    for (const lane of lanes) {
+      lane.offset = mod(lane.offset + lane.def.speed * mult() * dt, laneSpan(lane.def));
+    }
+  }
+  // Tren: espera 7–10 s (÷ mult), avisa 1,5 s con el semáforo y cruza la fila 12 en una dirección al azar.
+  function updateTrain(dt: number) {
+    if (train.phase === "wait") {
+      train.t -= dt;
+      if (train.t <= 0) train = { phase: "warn", t: 0, x: 0, dir: Math.random() < 0.5 ? 1 : -1 };
+    } else if (train.phase === "warn") {
+      train.t += dt;
+      if (train.t >= TRAIN_WARN_S) {
+        train = { phase: "pass", t: 0, x: train.dir > 0 ? -TRAIN_LEN : W, dir: train.dir };
+      }
+    } else {
+      train.x += train.dir * TRAIN_SPEED * dt;
+      const gone = train.dir > 0 ? train.x > W : train.x + TRAIN_LEN < 0;
+      if (gone) train = { phase: "wait", t: trainWait(), x: 0, dir: train.dir };
+    }
+  }
+  // Solape del hitbox del erizo (28 px centrado) con un rectángulo de fila `row` entre x0 y x1.
+  function overlapsRow(px: number, py: number, row: number, x0: number, x1: number) {
+    return (
+      Math.abs(py - (row * CELL + CELL / 2)) < HITBOX &&
+      px + HITBOX / 2 > x0 &&
+      px - HITBOX / 2 < x1
+    );
+  }
+  // Un vehículo o el tren que toca al erizo lo mata, también a mitad de salto.
+  function hitByTraffic() {
+    const { x, y } = renderPos();
+    for (const lane of lanes) {
+      if (lane.def.kind !== "road") continue;
+      for (const lx of laneObjects(lane)) {
+        if (overlapsRow(x, y, lane.def.row, lx, lx + lane.def.len)) return true;
+      }
+    }
+    return train.phase === "pass" && overlapsRow(x, y, TRAIN_ROW, train.x, train.x + TRAIN_LEN);
+  }
+  function die() {
+    if (dying) return;
+    const { x, y } = renderPos();
+    dying = { x, y, t: 0 };
     player.hop = null;
-    const next = queued;
     queued = null;
-    if (next) startHop(next);
+  }
+  function update(dt: number) {
+    updateLanes(dt);
+    updateTrain(dt);
+    if (dying) {
+      dying.t += dt * 1000;
+      // Las vidas y el fin de partida llegan con el paso 7: por ahora reaparece en la salida.
+      if (dying.t >= DEATH_MS) {
+        dying = null;
+        player = spawn();
+      }
+      return;
+    }
+    const hop = player.hop;
+    if (hop) {
+      hop.t += dt * 1000;
+      if (hop.t >= HOP_MS) {
+        // Aterriza: fija la celda y encadena el salto en cola, si lo hay.
+        player.x = hop.toX;
+        player.row = Math.round((hop.toY - CELL / 2) / CELL);
+        player.hop = null;
+        const next = queued;
+        queued = null;
+        if (next) startHop(next);
+      }
+    }
+    if (hitByTraffic()) die();
   }
   // ── Loop principal ────────────────────────────────────────────────────────
   function loop(ts: number) {
