@@ -35,7 +35,12 @@ const PANEL_BG = "#07040f";
 const FIELD_BG = "#0b0618";
 const CYAN = "#00f0ff";
 const DT_CAP_MS = 50;
+const POP_MS = 250; // duración del anillo de una explosión
+const SHAKE_MS = 200; // temblor del techo al bajar
+const GRAVITY = 1800; // px/s² de las esferas que caen
 type Shot = { x: number; y: number; vx: number; vy: number; color: number };
+type Pop = { x: number; y: number; color: number; t: number };
+type Faller = { x: number; y: number; vy: number; color: number };
 // Las teclas alternativas equivalen a las flechas; la botonera táctil entra con los códigos de las flechas.
 const KEY_ALIAS: Record<string, string> = {
   KeyA: "ArrowLeft",
@@ -91,6 +96,9 @@ export function createRacimoNeonGame(canvas: HTMLCanvasElement, cb: EngineCallba
   let shotsLeft = 0;
   let shot: Shot | null = null;
   let bannerT = 0; // ms que le quedan al aviso NIVEL N; mientras dura no se puede disparar
+  let shakeT = 0; // ms que le quedan al temblor del techo
+  let pops: Pop[] = []; // anillos de explosión, solo visuales
+  let falling: Faller[] = []; // esferas sueltas que caen, solo visuales
   let aimLeft = false;
   let aimRight = false;
   let score = 0;
@@ -212,6 +220,14 @@ export function createRacimoNeonGame(canvas: HTMLCanvasElement, cb: EngineCallba
     }
     return out;
   }
+  // Borde inferior de la esfera más baja del tablero (0 si está vacío).
+  function lowestBottom(): number {
+    let bottom = 0;
+    for (let r = 0; r < GRID_ROWS; r++) {
+      if (grid[r].some((v) => v !== EMPTY)) bottom = cellY(r) + R;
+    }
+    return bottom;
+  }
   const boardEmpty = () => grid.every((row) => row.every((v) => v === EMPTY));
   // Si la esfera cargada o la siguiente tienen un color que ya no queda en el tablero, se vuelven a sortear.
   function fixShotColors() {
@@ -224,10 +240,16 @@ export function createRacimoNeonGame(canvas: HTMLCanvasElement, cb: EngineCallba
   function resolveShot(r: number, c: number) {
     const group = sameColorGroup(r, c);
     if (group.length >= 3) {
-      for (const [gr, gc] of group) grid[gr][gc] = EMPTY;
+      for (const [gr, gc] of group) {
+        pops.push({ x: cellX(gr, gc), y: cellY(gr), color: grid[gr][gc], t: 0 });
+        grid[gr][gc] = EMPTY;
+      }
       addScore(10 * level * group.length);
       const loose = floatingSpheres();
-      for (const [lr, lc] of loose) grid[lr][lc] = EMPTY;
+      for (const [lr, lc] of loose) {
+        falling.push({ x: cellX(lr, lc), y: cellY(lr), vy: 0, color: grid[lr][lc] });
+        grid[lr][lc] = EMPTY;
+      }
       addScore(30 * level * loose.length);
     }
     if (boardEmpty()) {
@@ -241,8 +263,14 @@ export function createRacimoNeonGame(canvas: HTMLCanvasElement, cb: EngineCallba
     if (shotsLeft <= 0) {
       ceilY += ROW_H;
       shotsLeft = levelConfig(level).shotsPerDrop;
+      shakeT = SHAKE_MS;
     }
     fixShotColors();
+    // La derrota se comprueba al final de la jugada: una esfera que explota o cae no cuenta.
+    if (lowestBottom() > LIMIT_Y) {
+      over = true;
+      clearAim();
+    }
   }
   // El proyectil queda encajado en la rejilla con su color.
   function attachShot(s: Shot) {
@@ -287,6 +315,9 @@ export function createRacimoNeonGame(canvas: HTMLCanvasElement, cb: EngineCallba
     angle = 0;
     shot = null;
     bannerT = 0;
+    shakeT = 0;
+    pops = [];
+    falling = [];
     aimLeft = false;
     aimRight = false;
     over = false;
@@ -346,6 +377,9 @@ export function createRacimoNeonGame(canvas: HTMLCanvasElement, cb: EngineCallba
   }
   function drawLimitLine() {
     g.save();
+    // Parpadea cuando alguna esfera está a menos de una fila de cruzarla.
+    const danger = lowestBottom() > LIMIT_Y - ROW_H;
+    g.globalAlpha = danger && Math.floor((lastTime ?? 0) / 180) % 2 === 0 ? 0.2 : 1;
     g.strokeStyle = "#ff2e4d";
     g.lineWidth = 2;
     g.setLineDash([12, 8]);
@@ -406,19 +440,77 @@ export function createRacimoNeonGame(canvas: HTMLCanvasElement, cb: EngineCallba
     g.fillText("SIGUIENTE", FIELD_RIGHT + (W - FIELD_RIGHT) / 2, HUD_H + 40);
     drawSphere(next, FIELD_RIGHT + (W - FIELD_RIGHT) / 2, HUD_H + 90);
   }
+  // Anillo que se expande y se desvanece donde explotó cada esfera, y las esferas sueltas cayendo.
+  function drawEffects() {
+    for (const f of falling) drawSphere(f.color, f.x, f.y);
+    g.save();
+    g.lineWidth = 3;
+    for (const p of pops) {
+      const k = Math.min(1, p.t / POP_MS);
+      g.globalAlpha = 1 - k;
+      g.strokeStyle = PALETTE[p.color];
+      g.beginPath();
+      g.arc(p.x, p.y, R * (0.8 + 1.2 * k), 0, Math.PI * 2);
+      g.stroke();
+    }
+    g.restore();
+  }
+  // HUD de la franja superior: Score a la izquierda y Nivel a la derecha.
+  function drawHud() {
+    g.fillStyle = "#fff";
+    g.font = "bold 18px monospace";
+    g.textBaseline = "middle";
+    g.textAlign = "left";
+    g.fillText(`Score: ${Math.min(score, MAX_SCORE)}`, 10, HUD_H / 2);
+    g.textAlign = "right";
+    g.fillText(`Nivel: ${level}`, W - 10, HUD_H / 2);
+  }
+  // Aviso NIVEL N sobre el campo; se puede apuntar pero no disparar mientras se ve.
+  function drawBanner() {
+    g.fillStyle = "rgba(0, 0, 0, 0.55)";
+    g.fillRect(FIELD_LEFT, H / 2 - 40, FIELD_RIGHT - FIELD_LEFT, 80);
+    g.fillStyle = "#ffe600";
+    g.font = "bold 44px monospace";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText(`NIVEL ${level}`, W / 2, H / 2);
+  }
+  function drawEndOverlay() {
+    g.fillStyle = "rgba(0, 0, 0, 0.6)";
+    g.fillRect(0, 0, W, H);
+    g.fillStyle = "#fff";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.font = "bold 64px monospace";
+    g.fillText("GAME OVER", W / 2, H / 2 - 30);
+    g.font = "bold 24px monospace";
+    g.fillText(`PUNTAJE: ${Math.min(score, MAX_SCORE)}`, W / 2, H / 2 + 30);
+  }
   function draw() {
     // Lienzo lógico 800×600 a escala 1:1; el bitmap real (× DPR) lo fija el componente.
     const dpr = window.devicePixelRatio || 1;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, W, H);
     drawBackground();
+    // El techo tiembla al bajar y arrastra al racimo.
+    const shakeX = shakeT > 0 ? Math.sin(shakeT * 0.12) * 3 * (shakeT / SHAKE_MS) : 0;
+    g.save();
+    g.translate(shakeX, 0);
     drawCeiling();
+    g.restore();
     drawLimitLine();
+    g.save();
+    g.translate(shakeX, 0);
     drawGrid();
+    g.restore();
     drawWalls();
+    drawEffects();
     drawCannon();
     if (shot) drawSphere(shot.color, shot.x, shot.y);
     drawPanels();
+    drawHud();
+    if (bannerT > 0) drawBanner();
+    if (over) drawEndOverlay();
   }
   // ── Entrada ───────────────────────────────────────────────────────────────
   const isActive = () => !paused && !over;
@@ -495,6 +587,18 @@ export function createRacimoNeonGame(canvas: HTMLCanvasElement, cb: EngineCallba
       }
     }
   }
+  // Efectos visuales: no bloquean la entrada y se congelan con la pausa.
+  function updateEffects(dt: number) {
+    const ms = dt * 1000;
+    shakeT = Math.max(0, shakeT - ms);
+    for (const p of pops) p.t += ms;
+    pops = pops.filter((p) => p.t < POP_MS);
+    for (const f of falling) {
+      f.vy += GRAVITY * dt;
+      f.y += f.vy * dt;
+    }
+    falling = falling.filter((f) => f.y < H + R);
+  }
   function update(dt: number) {
     const turn = (aimRight ? 1 : 0) - (aimLeft ? 1 : 0);
     angle = Math.max(-MAX_ANGLE, Math.min(MAX_ANGLE, angle + turn * AIM_SPEED * dt));
@@ -506,6 +610,7 @@ export function createRacimoNeonGame(canvas: HTMLCanvasElement, cb: EngineCallba
     if (destroyed) return;
     const dt = lastTime === null ? 0 : Math.min(ts - lastTime, DT_CAP_MS) / 1000;
     lastTime = ts;
+    if (!paused) updateEffects(dt);
     if (isActive()) update(dt);
     draw();
     emitStats();
