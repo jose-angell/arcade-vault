@@ -7,3 +7,4 @@
 | `culebra`     | CULEBRA     | ARCADE    | green   | Come fruta, crece y no te muerdas la cola.         |
 | `asteroides`  | ASTEROIDES  | SHOOTER   | cyan    | Pulveriza asteroides en gravedad cero.             |
 | `cruce-temerario` | CRUCE TEMERARIO | ARCADE | yellow | Cruza vía, carretera y río sin acabar hecho papilla. |
+| `racimo-neon` | RACIMO NEÓN | PUZZLE | cyan | Junta tres esferas del mismo color antes de que baje el techo. |
