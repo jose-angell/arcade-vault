@@ -2,6 +2,7 @@ import { createAsteroidsGame } from "./asteroids";
 import { createCaidaLibreGame } from "./caida-libre";
 import { createCruceTemerarioGame } from "./cruce-temerario";
 import { createCulebraGame } from "./culebra";
+import { createRacimoNeonGame } from "./racimo-neon";
 import { createRompemurosGame } from "./rompemuros";
 import type { EngineEntry } from "./types";
 export const ENGINES: Partial<Record<string, EngineEntry>> = {
@@ -37,6 +38,15 @@ export const ENGINES: Partial<Record<string, EngineEntry>> = {
       { label: "◀", code: "ArrowLeft", legend: "← A" },
       { label: "▼", code: "ArrowDown", legend: "↓ S" },
       { label: "▶", code: "ArrowRight", legend: "→ D SALTAR" },
+    ],
+  },
+  "racimo-neon": {
+    create: createRacimoNeonGame,
+    controls: [
+      { label: "◀", code: "ArrowLeft", legend: "← A" },
+      { label: "▶", code: "ArrowRight", legend: "→ D APUNTAR" },
+      { label: "⇄", code: "ArrowDown", legend: "↓ S CAMBIAR" },
+      { label: "FUEGO", code: "Space", legend: "ESPACIO DISPARAR" },
     ],
   },
   "caida-libre": {
