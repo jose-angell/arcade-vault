@@ -18,7 +18,7 @@
 - [ ] **cometa-gancho** · COMETA GANCHO · ARCADE · cyan · M · 2026-12-05 — Engánchate con un rayo a los anclajes del techo y balancéate por un túnel infinito.
 - [ ] **minero-fotonico** · MINERO FOTÓNICO · ARCADE · yellow · L · 2026-12-05 — Excava túneles en el subsuelo de neón, recoge cristales y que no te aplasten las rocas que caen.
 - [ ] **cascada-prisma** · CASCADA PRISMA · PUZZLE · magenta · M · 2026-12-05 — Intercambia prismas vecinos en una rejilla 8×8 para alinear tres o más y provocar reacciones en cadena contrarreloj.
-- [ ] **racimo-neon** · RACIMO NEÓN · PUZZLE · cyan · M · 2026-12-05 — Dispara esferas desde un cañón orientable para formar racimos de tres o más del mismo color antes de que baje el techo.
+- [ ] **racimo-neon** · RACIMO NEÓN · PUZZLE · cyan · M · 2026-12-05 — Dispara esferas desde un cañón orientable para formar racimos de tres o más del mismo color antes de que baje el techo. [game-jam: racimos de neón → specs/game-jam/racimo-neon/]
 - [ ] **circuito-vivo** · CIRCUITO VIVO · PUZZLE · green · M · 2026-12-05 — Rota losetas de cable para guiar la corriente desde la fuente antes de que el pulso alcance un extremo abierto.
 - [ ] **radar-oculto** · RADAR OCULTO · PUZZLE · magenta · M · 2026-12-05 — Barre con tu sonda un sector estelar lleno de minas ocultas deduciendo qué casillas son seguras, contra reloj.
 - [ ] **eco-neon** · ECO NEÓN · PUZZLE · yellow · S · 2026-12-05 — Memoriza y repite secuencias de luces y tonos cada vez más largas y rápidas en cuatro paneles de neón.
