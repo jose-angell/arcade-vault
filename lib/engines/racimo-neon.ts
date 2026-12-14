@@ -1,5 +1,6 @@
 import type { EngineCallbacks, GameEngine } from "./types";
 import {
+  AIM_SPEED,
   CANNON,
   CEIL_Y0,
   COLS_EVEN,
@@ -10,9 +11,12 @@ import {
   H,
   HUD_H,
   LIMIT_Y,
+  MAX_ANGLE,
   PALETTE,
   R,
   ROW_H,
+  SHOT_SPEED,
+  SUBSTEP,
   W,
   levelConfig,
 } from "./racimo-neon-data";
@@ -28,6 +32,15 @@ const TUBE_W = 14;
 const PANEL_BG = "#07040f";
 const FIELD_BG = "#0b0618";
 const CYAN = "#00f0ff";
+const DT_CAP_MS = 50;
+type Shot = { x: number; y: number; vx: number; vy: number; color: number };
+// Las teclas alternativas equivalen a las flechas; la botonera táctil entra con los códigos de las flechas.
+const KEY_ALIAS: Record<string, string> = {
+  KeyA: "ArrowLeft",
+  KeyD: "ArrowRight",
+  KeyS: "ArrowDown",
+};
+const HANDLED = new Set(["ArrowLeft", "ArrowRight", "ArrowDown", "Space"]);
 export function createRacimoNeonGame(canvas: HTMLCanvasElement, cb: EngineCallbacks): GameEngine {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas 2D no disponible");
@@ -74,12 +87,17 @@ export function createRacimoNeonGame(canvas: HTMLCanvasElement, cb: EngineCallba
   let loaded = 0;
   let next = 0;
   let shotsLeft = 0;
+  let shot: Shot | null = null;
+  let aimLeft = false;
+  let aimRight = false;
   let score = 0;
   let level = 1;
   let over = false;
+  let paused = false;
   let destroyed = false;
   let gameOverNotified = false;
   let rafId = 0;
+  let lastTime: number | null = null;
   let lastStats: { score: number; level: number } | null = null;
   function emitStats() {
     const s = Math.min(score, MAX_SCORE);
@@ -135,6 +153,9 @@ export function createRacimoNeonGame(canvas: HTMLCanvasElement, cb: EngineCallba
     score = 0;
     level = 1;
     angle = 0;
+    shot = null;
+    aimLeft = false;
+    aimRight = false;
     over = false;
     gameOverNotified = false;
     buildBoard();
@@ -263,42 +284,139 @@ export function createRacimoNeonGame(canvas: HTMLCanvasElement, cb: EngineCallba
     drawGrid();
     drawWalls();
     drawCannon();
+    if (shot) drawSphere(shot.color, shot.x, shot.y);
     drawPanels();
   }
+  // ── Entrada ───────────────────────────────────────────────────────────────
+  const isActive = () => !paused && !over;
+  // Dispara la esfera cargada desde el cañón. Solo hay un proyectil en vuelo.
+  function fire() {
+    if (shot) return;
+    const a = (angle * Math.PI) / 180;
+    shot = {
+      x: CANNON.x,
+      y: CANNON.y,
+      vx: Math.sin(a) * SHOT_SPEED,
+      vy: -Math.cos(a) * SHOT_SPEED,
+      color: loaded,
+    };
+    loaded = next;
+    next = pickColor();
+  }
+  // Intercambia la cargada y la siguiente; no consume disparo.
+  function swap() {
+    if (shot) return;
+    [loaded, next] = [next, loaded];
+  }
+  // Teclado y botonera táctil entran por aquí, así se comportan igual.
+  function keyChange(rawCode: string, down: boolean) {
+    const code = KEY_ALIAS[rawCode] ?? rawCode;
+    if (!isActive() || !HANDLED.has(code)) return;
+    if (code === "ArrowLeft") aimLeft = down;
+    else if (code === "ArrowRight") aimRight = down;
+    else if (down && code === "ArrowDown") swap();
+    else if (down && code === "Space") fire();
+  }
+  function clearAim() {
+    aimLeft = false;
+    aimRight = false;
+  }
+  function isTypingTarget(t: EventTarget | null) {
+    return t instanceof HTMLElement && (t.tagName === "INPUT" || t.tagName === "TEXTAREA");
+  }
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (isTypingTarget(e.target)) return;
+    const code = KEY_ALIAS[e.code] ?? e.code;
+    if (!HANDLED.has(code)) return;
+    if (isActive()) e.preventDefault();
+    // Espacio y ↓ actúan una vez por pulsación, sin repetición.
+    if (e.repeat && (code === "Space" || code === "ArrowDown")) return;
+    keyChange(e.code, true);
+  };
+  const onKeyUp = (e: KeyboardEvent) => {
+    if (isTypingTarget(e.target)) return;
+    keyChange(e.code, false);
+  };
+  // ── Actualización ─────────────────────────────────────────────────────────
+  // El proyectil avanza en subpasos de como mucho SUBSTEP px y rebota en las paredes laterales.
+  function updateShot(dt: number) {
+    if (!shot) return;
+    const dist = Math.hypot(shot.vx, shot.vy) * dt;
+    const steps = Math.max(1, Math.ceil(dist / SUBSTEP));
+    const k = dt / steps;
+    const minX = FIELD_LEFT + R;
+    const maxX = FIELD_RIGHT - R;
+    for (let i = 0; i < steps; i++) {
+      shot.x += shot.vx * k;
+      shot.y += shot.vy * k;
+      if (shot.x < minX) {
+        shot.x = 2 * minX - shot.x;
+        shot.vx = -shot.vx;
+      } else if (shot.x > maxX) {
+        shot.x = 2 * maxX - shot.x;
+        shot.vx = -shot.vx;
+      }
+      // Provisional hasta el paso 5: al llegar al techo el proyectil desaparece.
+      if (shot.y - R <= ceilY) {
+        shot = null;
+        return;
+      }
+    }
+  }
+  function update(dt: number) {
+    const turn = (aimRight ? 1 : 0) - (aimLeft ? 1 : 0);
+    angle = Math.max(-MAX_ANGLE, Math.min(MAX_ANGLE, angle + turn * AIM_SPEED * dt));
+    updateShot(dt);
+  }
   // ── Loop principal ────────────────────────────────────────────────────────
-  function loop() {
+  function loop(ts: number) {
     if (destroyed) return;
+    const dt = lastTime === null ? 0 : Math.min(ts - lastTime, DT_CAP_MS) / 1000;
+    lastTime = ts;
+    if (isActive()) update(dt);
     draw();
     emitStats();
     if (over) notifyGameOver();
     rafId = requestAnimationFrame(loop);
   }
   // ── API pública ───────────────────────────────────────────────────────────
+  window.addEventListener("keydown", onKeyDown);
+  window.addEventListener("keyup", onKeyUp);
   initGame();
   emitStats();
   rafId = requestAnimationFrame(loop);
   return {
     pause() {
-      // El estado de pausa llega con la entrada y el vuelo, en el paso 4 del plan.
+      if (paused) return;
+      paused = true;
+      clearAim();
     },
     resume() {
-      // Ver pause().
+      if (!paused) return;
+      paused = false;
+      lastTime = null; // evita un dt gigante tras la pausa
     },
     restart() {
       initGame();
+      paused = false;
+      lastTime = null;
       emitStats();
     },
     end() {
       if (over) return;
       over = true;
+      paused = false;
+      clearAim();
       notifyGameOver();
     },
-    setKey() {
-      // La entrada llega en el paso 4 del plan.
+    setKey(code: string, down: boolean) {
+      keyChange(code, down);
     },
     destroy() {
       destroyed = true;
       cancelAnimationFrame(rafId);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
     },
   };
 }
