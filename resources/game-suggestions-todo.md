@@ -4,7 +4,7 @@
 
 ## Pendientes
 
-- [ ] **duelo-pixel** · DUELO PIXEL · VERSUS · cyan · S · 2026-12-05 — Pala contra una CPU que aprende: cada rally largo multiplica tus puntos (sustituye el mock `duelo-pixel`).
+- [ ] **duelo-pixel** · DUELO PIXEL · VERSUS · cyan · S · 2026-12-05 — Pala contra una CPU que aprende: cada rally largo multiplica tus puntos (sustituye el mock `duelo-pixel`). [game-jam: duelo pixel → specs/game-jam/duelo-pixel/]
 - [ ] **fusion-neon** · FUSIÓN NEÓN · PUZZLE · yellow · S · 2026-12-05 — Desliza fichas en una rejilla 4×4 y fusiona pares iguales en cadenas de combo antes de quedarte sin huecos.
 - [ ] **invasores** · INVASORES · SHOOTER · green · M · 2026-12-05 — Oleadas de escuadrones que descienden en bloque; tu cañón y unas barreras que se desintegran (sustituye el mock `invasores`).
 - [ ] **estela-neon** · ESTELA NEÓN · VERSUS · magenta · M · 2026-12-05 — Duelo de motos de luz contra una CPU: cada uno deja un muro tras de sí y gana quien no choque.
