@@ -9,6 +9,7 @@ import {
   FIELD_RIGHT,
   GRID_ROWS,
   H,
+  HIT_DIST,
   HUD_H,
   LIMIT_Y,
   MAX_ANGLE,
@@ -132,6 +133,55 @@ export function createRacimoNeonGame(canvas: HTMLCanvasElement, cb: EngineCallba
     const colors = presentColors();
     return colors[Math.floor(Math.random() * colors.length)] ?? 0;
   };
+  const cellY = (r: number) => ceilY + R + r * ROW_H;
+  // Vecinas de (r, c): las dos de su fila y cuatro de las filas contiguas; las filas pares e impares se desplazan al revés.
+  function neighbors(r: number, c: number): [number, number][] {
+    const diag = r % 2 === 0 ? [c - 1, c] : [c, c + 1];
+    const cand: [number, number][] = [
+      [r, c - 1],
+      [r, c + 1],
+      ...diag.map((dc): [number, number] => [r - 1, dc]),
+      ...diag.map((dc): [number, number] => [r + 1, dc]),
+    ];
+    return cand.filter(([nr, nc]) => nr >= 0 && nr < GRID_ROWS && nc >= 0 && nc < colsOf(nr));
+  }
+  // Celda libre más cercana al centro del proyectil, entre la celda bajo él y sus vecinas (fila mínima 0).
+  function nearestFreeCell(x: number, y: number): [number, number] | null {
+    const r0 = Math.max(0, Math.min(GRID_ROWS - 1, Math.round((y - ceilY - R) / ROW_H)));
+    const c0 = Math.max(0, Math.min(colsOf(r0) - 1, Math.round((x - cellX(r0, 0)) / (2 * R))));
+    const dist = ([r, c]: [number, number]) => Math.hypot(cellX(r, c) - x, cellY(r) - y);
+    let free = [[r0, c0] as [number, number], ...neighbors(r0, c0)].filter(
+      ([r, c]) => grid[r][c] === EMPTY,
+    );
+    if (free.length === 0) {
+      // Rincón sin hueco entre esas siete celdas: la libre más cercana de toda la rejilla, para no perder el disparo.
+      free = [];
+      for (let r = 0; r < GRID_ROWS; r++) {
+        for (let c = 0; c < colsOf(r); c++) if (grid[r][c] === EMPTY) free.push([r, c]);
+      }
+    }
+    if (free.length === 0) return null;
+    return free.reduce((best, cell) => (dist(cell) < dist(best) ? cell : best));
+  }
+  // El proyectil queda encajado en la rejilla con su color.
+  function attachShot(s: Shot) {
+    const cell = nearestFreeCell(s.x, s.y);
+    shot = null;
+    if (!cell) return;
+    grid[cell[0]][cell[1]] = s.color;
+  }
+  // El proyectil se engancha al acercarse a una esfera (HIT_DIST) o al tocar el techo con su borde superior.
+  function touchesCluster(s: Shot) {
+    if (s.y - R <= ceilY) return true;
+    for (let r = 0; r < GRID_ROWS; r++) {
+      for (let c = 0; c < colsOf(r); c++) {
+        if (grid[r][c] !== EMPTY && Math.hypot(cellX(r, c) - s.x, cellY(r) - s.y) < HIT_DIST) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
   function buildBoard() {
     const { rows, colors, shotsPerDrop } = levelConfig(level);
     ceilY = CEIL_Y0;
@@ -356,9 +406,8 @@ export function createRacimoNeonGame(canvas: HTMLCanvasElement, cb: EngineCallba
         shot.x = 2 * maxX - shot.x;
         shot.vx = -shot.vx;
       }
-      // Provisional hasta el paso 5: al llegar al techo el proyectil desaparece.
-      if (shot.y - R <= ceilY) {
-        shot = null;
+      if (touchesCluster(shot)) {
+        attachShot(shot);
         return;
       }
     }
