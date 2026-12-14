@@ -1,6 +1,6 @@
 # SPEC GJ racimo-neon 02 — Juego RACIMO NEÓN jugable con leaderboard
 
-> **Estado:** aprobado
+> **Estado:** implementado
 > **Depende de:** SPEC 05, SPEC 06, `specs/game-jam/racimo-neon/01-catalogo-y-portada.md`
 > **Fecha:** 2026-12-13
 > **Objetivo:** Crear RACIMO NEÓN, un cañón que dispara esferas de neón para formar racimos de tres o más del mismo color antes de que baje el techo, como motor TypeScript en el CRT de `/juegos/racimo-neon/jugar`, con HUD real y leaderboard en Supabase.
@@ -178,40 +178,40 @@ Convenciones del motor:
 
 ## Criterios de aceptación
 
-- [ ] `npm run build` y `npm run lint` terminan sin errores.
-- [ ] En `/juegos/racimo-neon/jugar` el CRT muestra el campo de 480 px entre dos paneles, el techo, 5 filas escalonadas de esferas de 4 colores, la línea límite roja y el cañón.
-- [ ] Las filas pares tienen 12 esferas y las impares 11, desplazadas media esfera.
-- [ ] Mantener ← o → (o `A`/`D`, o ◀ ▶ en la botonera) gira el cañón, que no pasa de 75° a cada lado de la vertical.
-- [ ] Espacio o FUEGO dispara la esfera cargada en la dirección del cañón. Pulsarlo con una esfera en vuelo no dispara otra.
-- [ ] Mantener espacio pulsado no encadena disparos.
-- [ ] La esfera en vuelo rebota en las paredes laterales y nunca sale del campo.
-- [ ] Al tocar otra esfera o el techo, la esfera queda encajada en una celda de la rejilla sin solaparse con otra.
-- [ ] ↓, `S` o ⇄ intercambian la esfera cargada y la siguiente sin contar como disparo.
-- [ ] Encajar una esfera que forma un grupo de 3 o más del mismo color hace explotar todo el grupo y suma exactamente 10 × nivel por esfera.
-- [ ] Un grupo de 2 del mismo color no explota.
-- [ ] Las esferas que quedan sin conexión con el techo tras una explosión caen y suman exactamente 30 × nivel cada una.
-- [ ] En el nivel 1, el techo baja una fila tras 8 disparos, y el panel `TECHO` muestra los disparos restantes.
-- [ ] Al bajar el techo, todo el racimo baja con él la misma distancia.
-- [ ] La esfera cargada y la siguiente siempre tienen un color presente en el tablero.
-- [ ] Vaciar el tablero suma 1000 × nivel, muestra `NIVEL N` y empieza un tablero con más filas y colores según la tabla de `levelConfig`.
-- [ ] En el nivel 2 el techo baja cada 7 disparos, y a partir del nivel 5 cada 4.
-- [ ] Una esfera que cruza la línea límite termina la partida, salvo que esa misma jugada la haga explotar o caer.
-- [ ] Al perder, el canvas dibuja GAME OVER / PUNTAJE: N y se abre el modal con la misma puntuación.
-- [ ] El canvas es nítido con `devicePixelRatio` 2 y llena el `.crt-screen` sin deformarse.
-- [ ] El HUD de la plataforma (Puntuación, Vidas, Nivel) coincide con el del canvas, y Vidas muestra un solo ♥.
-- [ ] PAUSA congela el juego y REANUDAR continúa sin saltos. `P` y `Esc` hacen lo mismo.
-- [ ] Un giro mantenido al pausar no sigue girando al reanudar.
-- [ ] Cambiar de pestaña o de ventana pausa el juego automáticamente.
-- [ ] FIN abre el modal con la puntuación actual y el juego deja de responder a teclas.
-- [ ] JUGAR DE NUEVO empieza una partida con 0 puntos, nivel 01, el techo arriba y un tablero nuevo de 5 filas.
-- [ ] Escribir en el input de iniciales del modal (incluidas A, D, S y espacios) no mueve el cañón ni dispara.
-- [ ] Las flechas y el espacio no hacen scroll de la página mientras se juega.
-- [ ] Con emulación táctil aparece la botonera ◀ ▶ ⇄ FUEGO y funciona, también manteniendo ◀ o ▶. En escritorio no aparece. La leyenda `← A · → D APUNTAR · ↓ S CAMBIAR · ESPACIO DISPARAR · P PAUSA` se ve bajo el CRT.
-- [ ] Al salir con SALIR y volver a entrar hay una sola instancia, también en dev con Strict Mode, y sin errores en consola.
-- [ ] Guardar con iniciales `TEST_01` muestra ▸ PUNTUACIÓN GUARDADA_ y la fila aparece en el salón y en `/juegos/racimo-neon` sin reiniciar el servidor.
-- [ ] Tras guardar, el récord y las partidas de RACIMO NEÓN en la tarjeta y el detalle reflejan la nueva fila.
-- [ ] Los juegos mock (p. ej. `/juegos/gloton/jugar`) siguen con la arena mock y el guardado simulado.
-- [ ] La consola no muestra errores de hidratación en `/juegos/racimo-neon/jugar`.
+- [x] `npm run build` y `npm run lint` terminan sin errores.
+- [x] En `/juegos/racimo-neon/jugar` el CRT muestra el campo de 480 px entre dos paneles, el techo, 5 filas escalonadas de esferas de 4 colores, la línea límite roja y el cañón.
+- [x] Las filas pares tienen 12 esferas y las impares 11, desplazadas media esfera.
+- [x] Mantener ← o → (o `A`/`D`, o ◀ ▶ en la botonera) gira el cañón, que no pasa de 75° a cada lado de la vertical.
+- [x] Espacio o FUEGO dispara la esfera cargada en la dirección del cañón. Pulsarlo con una esfera en vuelo no dispara otra.
+- [x] Mantener espacio pulsado no encadena disparos.
+- [x] La esfera en vuelo rebota en las paredes laterales y nunca sale del campo.
+- [x] Al tocar otra esfera o el techo, la esfera queda encajada en una celda de la rejilla sin solaparse con otra.
+- [x] ↓, `S` o ⇄ intercambian la esfera cargada y la siguiente sin contar como disparo.
+- [x] Encajar una esfera que forma un grupo de 3 o más del mismo color hace explotar todo el grupo y suma exactamente 10 × nivel por esfera.
+- [x] Un grupo de 2 del mismo color no explota.
+- [x] Las esferas que quedan sin conexión con el techo tras una explosión caen y suman exactamente 30 × nivel cada una.
+- [x] En el nivel 1, el techo baja una fila tras 8 disparos, y el panel `TECHO` muestra los disparos restantes.
+- [x] Al bajar el techo, todo el racimo baja con él la misma distancia.
+- [x] La esfera cargada y la siguiente siempre tienen un color presente en el tablero.
+- [x] Vaciar el tablero suma 1000 × nivel, muestra `NIVEL N` y empieza un tablero con más filas y colores según la tabla de `levelConfig`.
+- [x] En el nivel 2 el techo baja cada 7 disparos, y a partir del nivel 5 cada 4.
+- [x] Una esfera que cruza la línea límite termina la partida, salvo que esa misma jugada la haga explotar o caer.
+- [x] Al perder, el canvas dibuja GAME OVER / PUNTAJE: N y se abre el modal con la misma puntuación.
+- [x] El canvas es nítido con `devicePixelRatio` 2 y llena el `.crt-screen` sin deformarse.
+- [x] El HUD de la plataforma (Puntuación, Vidas, Nivel) coincide con el del canvas, y Vidas muestra un solo ♥.
+- [x] PAUSA congela el juego y REANUDAR continúa sin saltos. `P` y `Esc` hacen lo mismo.
+- [x] Un giro mantenido al pausar no sigue girando al reanudar.
+- [x] Cambiar de pestaña o de ventana pausa el juego automáticamente.
+- [x] FIN abre el modal con la puntuación actual y el juego deja de responder a teclas.
+- [x] JUGAR DE NUEVO empieza una partida con 0 puntos, nivel 01, el techo arriba y un tablero nuevo de 5 filas.
+- [x] Escribir en el input de iniciales del modal (incluidas A, D, S y espacios) no mueve el cañón ni dispara.
+- [x] Las flechas y el espacio no hacen scroll de la página mientras se juega.
+- [x] Con emulación táctil aparece la botonera ◀ ▶ ⇄ FUEGO y funciona, también manteniendo ◀ o ▶. En escritorio no aparece. La leyenda `← A · → D APUNTAR · ↓ S CAMBIAR · ESPACIO DISPARAR · P PAUSA` se ve bajo el CRT.
+- [x] Al salir con SALIR y volver a entrar hay una sola instancia, también en dev con Strict Mode, y sin errores en consola.
+- [x] Guardar con iniciales `TEST_01` muestra ▸ PUNTUACIÓN GUARDADA_ y la fila aparece en el salón y en `/juegos/racimo-neon` sin reiniciar el servidor.
+- [x] Tras guardar, el récord y las partidas de RACIMO NEÓN en la tarjeta y el detalle reflejan la nueva fila.
+- [x] Los juegos mock (p. ej. `/juegos/gloton/jugar`) siguen con la arena mock y el guardado simulado.
+- [x] La consola no muestra errores de hidratación en `/juegos/racimo-neon/jugar`.
 
 ## Decisiones
 
