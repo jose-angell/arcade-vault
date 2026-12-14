@@ -1,6 +1,6 @@
 # SPEC GJ racimo-neon 01 — RACIMO NEÓN: catálogo y portada
 
-> **Estado:** aprobado
+> **Estado:** implementado
 > **Depende de:** SPEC 05, SPEC 06
 > **Fecha:** 2026-12-13
 > **Objetivo:** Dar de alta RACIMO NEÓN en el catálogo de Supabase, al final de la biblioteca y con su portada `.cover-racimo-neon`, todavía sin motor.
@@ -79,17 +79,17 @@ Portada en `app/globals.css`, con la misma estructura que `.cover-culebra` (fond
 
 ## Criterios de aceptación
 
-- [ ] `npm run build` y `npm run lint` terminan sin errores.
-- [ ] `public.games` tiene una fila `racimo-neon` con `title` `RACIMO NEÓN`, `cat` `PUZZLE`, `color` `cyan` y `cover` `cover-racimo-neon`.
-- [ ] El `sort_order` de `racimo-neon` es mayor que el de cualquier otro juego.
-- [ ] La biblioteca muestra RACIMO NEÓN en la última posición con la portada `.cover-racimo-neon`.
-- [ ] La portada muestra la barra de techo, un racimo de esferas cian, magenta y amarillo en filas escalonadas, una línea roja discontinua y un cañón cian, sin imágenes externas.
-- [ ] El filtro PUZZLE de la biblioteca incluye RACIMO NEÓN junto a CAÍDA LIBRE.
-- [ ] `/juegos/racimo-neon` muestra el título, la descripción larga y un top 10 vacío.
-- [ ] `/juegos/racimo-neon/jugar` muestra la arena mock y su guardado simulado.
-- [ ] `get_advisors` de seguridad no reporta avisos nuevos tras la migración.
-- [ ] Los demás juegos, incluidos los mocks, siguen en la biblioteca con su portada y su orden.
-- [ ] `/juegos/caida-libre/jugar` sigue cargando su motor real.
+- [x] `npm run build` y `npm run lint` terminan sin errores.
+- [x] `public.games` tiene una fila `racimo-neon` con `title` `RACIMO NEÓN`, `cat` `PUZZLE`, `color` `cyan` y `cover` `cover-racimo-neon`.
+- [x] El `sort_order` de `racimo-neon` es mayor que el de cualquier otro juego.
+- [x] La biblioteca muestra RACIMO NEÓN en la última posición con la portada `.cover-racimo-neon`.
+- [x] La portada muestra la barra de techo, un racimo de esferas cian, magenta y amarillo en filas escalonadas, una línea roja discontinua y un cañón cian, sin imágenes externas.
+- [x] El filtro PUZZLE de la biblioteca incluye RACIMO NEÓN junto a CAÍDA LIBRE.
+- [x] `/juegos/racimo-neon` muestra el título, la descripción larga y un top 10 vacío.
+- [x] `/juegos/racimo-neon/jugar` muestra la arena mock y su guardado simulado.
+- [x] `get_advisors` de seguridad no reporta avisos nuevos tras la migración.
+- [x] Los demás juegos, incluidos los mocks, siguen en la biblioteca con su portada y su orden.
+- [x] `/juegos/caida-libre/jugar` sigue cargando su motor real.
 
 ## Decisiones
 
