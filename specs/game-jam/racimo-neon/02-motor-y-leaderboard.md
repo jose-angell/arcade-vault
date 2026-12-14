@@ -1,6 +1,6 @@
 # SPEC GJ racimo-neon 02 — Juego RACIMO NEÓN jugable con leaderboard
 
-> **Estado:** borrador
+> **Estado:** aprobado
 > **Depende de:** SPEC 05, SPEC 06, `specs/game-jam/racimo-neon/01-catalogo-y-portada.md`
 > **Fecha:** 2026-12-13
 > **Objetivo:** Crear RACIMO NEÓN, un cañón que dispara esferas de neón para formar racimos de tres o más del mismo color antes de que baje el techo, como motor TypeScript en el CRT de `/juegos/racimo-neon/jugar`, con HUD real y leaderboard en Supabase.
