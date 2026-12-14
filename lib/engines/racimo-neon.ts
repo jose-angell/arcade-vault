@@ -1,6 +1,7 @@
 import type { EngineCallbacks, GameEngine } from "./types";
 import {
   AIM_SPEED,
+  BANNER_MS,
   CANNON,
   CEIL_Y0,
   COLS_EVEN,
@@ -89,6 +90,7 @@ export function createRacimoNeonGame(canvas: HTMLCanvasElement, cb: EngineCallba
   let next = 0;
   let shotsLeft = 0;
   let shot: Shot | null = null;
+  let bannerT = 0; // ms que le quedan al aviso NIVEL N; mientras dura no se puede disparar
   let aimLeft = false;
   let aimRight = false;
   let score = 0;
@@ -150,12 +152,11 @@ export function createRacimoNeonGame(canvas: HTMLCanvasElement, cb: EngineCallba
     const r0 = Math.max(0, Math.min(GRID_ROWS - 1, Math.round((y - ceilY - R) / ROW_H)));
     const c0 = Math.max(0, Math.min(colsOf(r0) - 1, Math.round((x - cellX(r0, 0)) / (2 * R))));
     const dist = ([r, c]: [number, number]) => Math.hypot(cellX(r, c) - x, cellY(r) - y);
-    let free = [[r0, c0] as [number, number], ...neighbors(r0, c0)].filter(
+    const free = [[r0, c0] as [number, number], ...neighbors(r0, c0)].filter(
       ([r, c]) => grid[r][c] === EMPTY,
     );
     if (free.length === 0) {
       // Rincón sin hueco entre esas siete celdas: la libre más cercana de toda la rejilla, para no perder el disparo.
-      free = [];
       for (let r = 0; r < GRID_ROWS; r++) {
         for (let c = 0; c < colsOf(r); c++) if (grid[r][c] === EMPTY) free.push([r, c]);
       }
@@ -163,12 +164,93 @@ export function createRacimoNeonGame(canvas: HTMLCanvasElement, cb: EngineCallba
     if (free.length === 0) return null;
     return free.reduce((best, cell) => (dist(cell) < dist(best) ? cell : best));
   }
+  const addScore = (points: number) => {
+    score = Math.min(score + points, MAX_SCORE);
+  };
+  // Esferas del mismo color conectadas a (r, c), por relleno.
+  function sameColorGroup(r: number, c: number): [number, number][] {
+    const color = grid[r][c];
+    const seen = grid.map((row) => row.map(() => false));
+    const group: [number, number][] = [];
+    const stack: [number, number][] = [[r, c]];
+    seen[r][c] = true;
+    while (stack.length > 0) {
+      const [cr, cc] = stack.pop()!;
+      group.push([cr, cc]);
+      for (const [nr, nc] of neighbors(cr, cc)) {
+        if (!seen[nr][nc] && grid[nr][nc] === color) {
+          seen[nr][nc] = true;
+          stack.push([nr, nc]);
+        }
+      }
+    }
+    return group;
+  }
+  // Esferas que ya no están conectadas a la fila 0 por una cadena de esferas.
+  function floatingSpheres(): [number, number][] {
+    const linked = grid.map((row) => row.map(() => false));
+    const stack: [number, number][] = [];
+    for (let c = 0; c < colsOf(0); c++) {
+      if (grid[0][c] !== EMPTY) {
+        linked[0][c] = true;
+        stack.push([0, c]);
+      }
+    }
+    while (stack.length > 0) {
+      const [cr, cc] = stack.pop()!;
+      for (const [nr, nc] of neighbors(cr, cc)) {
+        if (!linked[nr][nc] && grid[nr][nc] !== EMPTY) {
+          linked[nr][nc] = true;
+          stack.push([nr, nc]);
+        }
+      }
+    }
+    const out: [number, number][] = [];
+    for (let r = 0; r < GRID_ROWS; r++) {
+      for (let c = 0; c < colsOf(r); c++)
+        if (grid[r][c] !== EMPTY && !linked[r][c]) out.push([r, c]);
+    }
+    return out;
+  }
+  const boardEmpty = () => grid.every((row) => row.every((v) => v === EMPTY));
+  // Si la esfera cargada o la siguiente tienen un color que ya no queda en el tablero, se vuelven a sortear.
+  function fixShotColors() {
+    const present = presentColors();
+    if (present.length === 0) return;
+    if (!present.includes(loaded)) loaded = pickColor();
+    if (!present.includes(next)) next = pickColor();
+  }
+  // Tras enganchar: grupo de 3 o más, caída de lo suelto, tablero vacío o cuenta atrás del techo.
+  function resolveShot(r: number, c: number) {
+    const group = sameColorGroup(r, c);
+    if (group.length >= 3) {
+      for (const [gr, gc] of group) grid[gr][gc] = EMPTY;
+      addScore(10 * level * group.length);
+      const loose = floatingSpheres();
+      for (const [lr, lc] of loose) grid[lr][lc] = EMPTY;
+      addScore(30 * level * loose.length);
+    }
+    if (boardEmpty()) {
+      addScore(1000 * level);
+      level++;
+      buildBoard();
+      bannerT = BANNER_MS;
+      return;
+    }
+    shotsLeft--;
+    if (shotsLeft <= 0) {
+      ceilY += ROW_H;
+      shotsLeft = levelConfig(level).shotsPerDrop;
+    }
+    fixShotColors();
+  }
   // El proyectil queda encajado en la rejilla con su color.
   function attachShot(s: Shot) {
     const cell = nearestFreeCell(s.x, s.y);
     shot = null;
     if (!cell) return;
     grid[cell[0]][cell[1]] = s.color;
+    resolveShot(cell[0], cell[1]);
   }
   // El proyectil se engancha al acercarse a una esfera (HIT_DIST) o al tocar el techo con su borde superior.
   function touchesCluster(s: Shot) {
@@ -204,6 +286,7 @@ export function createRacimoNeonGame(canvas: HTMLCanvasElement, cb: EngineCallba
     level = 1;
     angle = 0;
     shot = null;
+    bannerT = 0;
     aimLeft = false;
     aimRight = false;
     over = false;
@@ -341,7 +424,7 @@ export function createRacimoNeonGame(canvas: HTMLCanvasElement, cb: EngineCallba
   const isActive = () => !paused && !over;
   // Dispara la esfera cargada desde el cañón. Solo hay un proyectil en vuelo.
   function fire() {
-    if (shot) return;
+    if (shot || bannerT > 0) return;
     const a = (angle * Math.PI) / 180;
     shot = {
       x: CANNON.x,
@@ -415,6 +498,7 @@ export function createRacimoNeonGame(canvas: HTMLCanvasElement, cb: EngineCallba
   function update(dt: number) {
     const turn = (aimRight ? 1 : 0) - (aimLeft ? 1 : 0);
     angle = Math.max(-MAX_ANGLE, Math.min(MAX_ANGLE, angle + turn * AIM_SPEED * dt));
+    bannerT = Math.max(0, bannerT - dt * 1000);
     updateShot(dt);
   }
   // ── Loop principal ────────────────────────────────────────────────────────
