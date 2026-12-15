@@ -1,6 +1,6 @@
 # SPEC GJ duelo-pixel 02 — Juego DUELO PIXEL jugable con leaderboard
 
-> **Estado:** borrador
+> **Estado:** aprobado
 > **Depende de:** SPEC 05, SPEC 06, `specs/game-jam/duelo-pixel/01-catalogo-y-portada.md`
 > **Fecha:** 2026-12-14
 > **Objetivo:** Crear DUELO PIXEL, un duelo de palas contra una CPU que aprende en el que cada rally largo multiplica los puntos, como motor TypeScript en el CRT de `/juegos/duelo-pixel/jugar`, con HUD real y leaderboard en Supabase.
