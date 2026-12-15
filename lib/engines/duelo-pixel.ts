@@ -36,6 +36,11 @@ const NET_X = 398;
 const PADDLE_START_Y = 275; // paletas centradas en el campo
 const SERVE_X = 394;
 const SERVE_Y = 314;
+const RED = "#ff2e4d";
+const TRAIL_LEN = 6; // posiciones anteriores que dibuja la estela
+const FLASH_MS = 300; // destello del borde al perder o ganar un punto
+const HIT_MS = 120; // la pala que golpea se ilumina en blanco
+const PULSE_MS = 350; // el multiplicador crece un instante al subir
 const FIELD_CENTER = (FIELD_TOP + FIELD_BOTTOM) / 2; // 320: reposo de la CPU
 const CPU_DEADZONE = 4; // px: la CPU no corrige diferencias menores
 // W/S equivalen a ↑/↓; la botonera táctil entra por setKey con los códigos de las flechas.
@@ -65,6 +70,12 @@ export function createDueloPixelGame(canvas: HTMLCanvasElement, cb: EngineCallba
   let rally = 0; // devoluciones del jugador en el punto actual
   let pointsWon = 0; // puntos que ha ganado el jugador en la partida
   let banner = false; // el siguiente saque muestra «LA CPU APRENDE»
+  const trail: { x: number; y: number }[] = []; // posiciones anteriores de la pelota
+  let flashT = 0; // ms que le quedan al destello del borde
+  let flashSide: "left" | "right" | null = null;
+  let hitT = 0; // ms que le quedan a la pala iluminada
+  let hitBy: "player" | "cpu" | null = null;
+  let multT = 0; // ms que le quedan al pulso del multiplicador
   let lastTime: number | null = null;
   let over = false;
   let paused = false;
@@ -103,6 +114,7 @@ export function createDueloPixelGame(canvas: HTMLCanvasElement, cb: EngineCallba
     cpuTarget = FIELD_CENTER;
     cpuReactT = 0;
     cpuPlanned = true;
+    trail.length = 0;
   }
   function initGame() {
     playerY = PADDLE_START_Y;
@@ -110,6 +122,9 @@ export function createDueloPixelGame(canvas: HTMLCanvasElement, cb: EngineCallba
     rally = 0;
     pointsWon = 0;
     banner = false;
+    flashT = 0;
+    hitT = 0;
+    multT = 0;
     startServe();
     score = 0;
     lives = START_LIVES;
@@ -142,15 +157,96 @@ export function createDueloPixelGame(canvas: HTMLCanvasElement, cb: EngineCallba
     g.fillRect(x, y, PADDLE_W, PADDLE_H);
     g.restore();
   }
+  // Estela: las últimas posiciones de la pelota, cada una más transparente.
+  function drawTrail() {
+    g.fillStyle = YELLOW;
+    trail.forEach((p, i) => {
+      g.globalAlpha = ((i + 1) / (TRAIL_LEN + 1)) * 0.4;
+      g.fillRect(p.x, p.y, BALL, BALL);
+    });
+    g.globalAlpha = 1;
+  }
   function drawBall() {
     // En el saque la pelota parpadea.
     if (phase === "serve" && Math.floor(serveT / 120) % 2 === 1) return;
+    drawTrail();
     g.save();
     g.shadowColor = YELLOW;
     g.shadowBlur = 10;
     g.fillStyle = YELLOW;
     g.fillRect(ballX, ballY, BALL, BALL);
     g.restore();
+  }
+  // Destello del borde del campo: rojo a la izquierda si pierdes el punto, cian a la derecha si lo ganas.
+  function drawFlash() {
+    if (flashT <= 0 || !flashSide) return;
+    g.globalAlpha = flashT / FLASH_MS;
+    g.fillStyle = flashSide === "left" ? RED : CYAN;
+    g.fillRect(flashSide === "left" ? 0 : W - 8, FIELD_TOP, 8, FIELD_BOTTOM - FIELD_TOP);
+    g.globalAlpha = 1;
+  }
+  // HUD del canvas: Score a la izquierda, RALLY · xM en el centro y Nivel a la derecha.
+  function drawHud() {
+    const cy = FIELD_TOP / 2;
+    g.fillStyle = "#fff";
+    g.font = "bold 18px monospace";
+    g.textBaseline = "middle";
+    g.textAlign = "left";
+    g.fillText(`Score: ${Math.min(score, MAX_SCORE)}`, 10, cy);
+    g.textAlign = "right";
+    g.fillText(`Nivel: ${level}`, W - 10, cy);
+    // El multiplicador crece un instante cuando sube.
+    const left = `RALLY ${rally} · `;
+    const mult = `x${multiplier()}`;
+    const wLeft = g.measureText(left).width;
+    const pulse = multT > 0 ? 1 + 0.5 * (multT / PULSE_MS) : 1;
+    g.textAlign = "left";
+    g.font = "bold 18px monospace";
+    const x0 = W / 2 - (wLeft + g.measureText(mult).width * pulse) / 2;
+    g.fillText(left, x0, cy);
+    g.fillStyle = YELLOW;
+    g.font = `bold ${Math.round(18 * pulse)}px monospace`;
+    g.fillText(mult, x0 + wLeft, cy);
+  }
+  // Bajo la franja del HUD: vidas del jugador a la izquierda y versión de la CPU a la derecha.
+  function drawSides() {
+    const y = FIELD_TOP + 22;
+    g.textBaseline = "middle";
+    g.font = "bold 14px monospace";
+    g.textAlign = "left";
+    g.fillStyle = CYAN;
+    g.fillText("TÚ", 14, y);
+    const x0 = 14 + g.measureText("TÚ").width + 10;
+    for (let i = 0; i < START_LIVES; i++) {
+      if (i < lives) g.fillRect(x0 + i * 14, y - 5, 10, 10);
+      else g.strokeRect(x0 + i * 14 + 0.5, y - 4.5, 9, 9);
+    }
+    g.textAlign = "right";
+    g.fillStyle = MAGENTA;
+    g.fillText(`CPU v${level}`, W - 14, y);
+  }
+  // Tras subir de nivel, el saque muestra el aviso.
+  function drawBanner() {
+    if (!banner || phase !== "serve") return;
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillStyle = MAGENTA;
+    g.font = "bold 40px monospace";
+    g.fillText("LA CPU APRENDE", W / 2, 200);
+    g.fillStyle = "#fff";
+    g.font = "bold 24px monospace";
+    g.fillText(`NIVEL ${level}`, W / 2, 244);
+  }
+  function drawEndOverlay() {
+    g.fillStyle = "rgba(0, 0, 0, 0.6)";
+    g.fillRect(0, 0, W, H);
+    g.fillStyle = "#fff";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.font = "bold 64px monospace";
+    g.fillText("GAME OVER", W / 2, H / 2 - 30);
+    g.font = "bold 24px monospace";
+    g.fillText(`PUNTAJE: ${Math.min(score, MAX_SCORE)}`, W / 2, H / 2 + 30);
   }
   function draw() {
     // Lienzo lógico 800×600 a escala 1:1; el bitmap real (× DPR) lo fija el componente.
@@ -159,9 +255,15 @@ export function createDueloPixelGame(canvas: HTMLCanvasElement, cb: EngineCallba
     g.imageSmoothingEnabled = false;
     g.clearRect(0, 0, W, H);
     drawField();
-    drawPaddle(PLAYER_X, playerY, CYAN);
-    drawPaddle(CPU_X, cpuY, MAGENTA);
+    drawFlash();
+    // La pala que acaba de golpear se ilumina en blanco un instante.
+    drawPaddle(PLAYER_X, playerY, hitBy === "player" && hitT > 0 ? "#fff" : CYAN);
+    drawPaddle(CPU_X, cpuY, hitBy === "cpu" && hitT > 0 ? "#fff" : MAGENTA);
     drawBall();
+    drawHud();
+    drawSides();
+    drawBanner();
+    if (over) drawEndOverlay();
   }
   // ── Entrada ───────────────────────────────────────────────────────────────
   const isActive = () => !paused && !over;
@@ -208,8 +310,10 @@ export function createDueloPixelGame(canvas: HTMLCanvasElement, cb: EngineCallba
   const multiplier = () => Math.min(MAX_MULT, 1 + Math.floor(rally / 3));
   // Cada devolución del jugador suma 10 × multiplicador y alarga el rally.
   function registerReturn() {
+    const before = multiplier();
     rally++;
     addScore(10 * multiplier());
+    if (multiplier() > before) multT = PULSE_MS;
   }
   // Punto del jugador: bonus con el multiplicador y el nivel anteriores al punto. Cada
   // POINTS_PER_LEVEL puntos la CPU aprende (sube el nivel) y el siguiente saque muestra el banner.
@@ -221,12 +325,16 @@ export function createDueloPixelGame(canvas: HTMLCanvasElement, cb: EngineCallba
       banner = true;
     }
     rally = 0;
+    flashSide = "right";
+    flashT = FLASH_MS;
     startServe();
   }
   // Punto de la CPU: el jugador pierde una vida; sin vidas termina la partida.
   function cpuWinsPoint() {
     lives--;
     rally = 0;
+    flashSide = "left";
+    flashT = FLASH_MS;
     if (lives <= 0) over = true;
     else startServe();
   }
@@ -282,10 +390,14 @@ export function createDueloPixelGame(canvas: HTMLCanvasElement, cb: EngineCallba
       // Solo hay golpe al cruzar la cara de la pala; una pelota que ya la cruzó sigue de largo.
       if (ballVx < 0 && prevLeft >= playerFace && ballX < playerFace && overlapsY(playerY)) {
         ballX = playerFace;
+        hitBy = "player";
+        hitT = HIT_MS;
         registerReturn();
         planCpu(bounceOff(playerY, 1));
       } else if (ballVx > 0 && prevRight <= CPU_X && ballX + BALL > CPU_X && overlapsY(cpuY)) {
         ballX = CPU_X - BALL;
+        hitBy = "cpu";
+        hitT = HIT_MS;
         bounceOff(cpuY, -1);
       }
       // Punto: la pelota sale por un lado.
@@ -323,6 +435,8 @@ export function createDueloPixelGame(canvas: HTMLCanvasElement, cb: EngineCallba
       if (serveT <= 0) launchBall();
       return;
     }
+    trail.push({ x: ballX, y: ballY });
+    if (trail.length > TRAIL_LEN) trail.shift();
     moveBall(dt);
   }
   // ── Loop principal ────────────────────────────────────────────────────────
@@ -336,6 +450,12 @@ export function createDueloPixelGame(canvas: HTMLCanvasElement, cb: EngineCallba
       updateBall(dt);
       moveCpu(dt);
     } else held.clear();
+    // Los destellos y el pulso del multiplicador se apagan solos, salvo en pausa.
+    if (!paused) {
+      flashT = Math.max(0, flashT - dt);
+      hitT = Math.max(0, hitT - dt);
+      multT = Math.max(0, multT - dt);
+    }
     draw();
     emitStats();
     if (over) notifyGameOver();
