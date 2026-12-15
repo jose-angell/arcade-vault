@@ -5,11 +5,18 @@ import {
   FIELD_BOTTOM,
   FIELD_TOP,
   H,
+  MAX_BOUNCE,
+  MAX_SPEED,
   PADDLE_H,
   PADDLE_W,
   PLAYER_SPEED,
   PLAYER_X,
+  SERVE_ANGLE,
+  SERVE_MS,
+  SERVE_SPEED,
+  SPEED_UP,
   START_LIVES,
+  SUBSTEP,
   W,
 } from "./duelo-pixel-data";
 // Motor DUELO PIXEL: mecánicas definidas en specs/game-jam/duelo-pixel/02-motor-y-leaderboard.md.
@@ -35,7 +42,12 @@ export function createDueloPixelGame(canvas: HTMLCanvasElement, cb: EngineCallba
   let playerY = PADDLE_START_Y; // borde superior de cada pala
   let cpuY = PADDLE_START_Y;
   let ballX = SERVE_X;
-  let ballY = SERVE_Y;
+  let ballY = SERVE_Y; // esquina superior izquierda de la pelota
+  let ballVx = 0;
+  let ballVy = 0;
+  let ballSpeed = SERVE_SPEED;
+  let phase: "serve" | "playing" = "serve";
+  let serveT = SERVE_MS; // ms que quedan de saque
   let score = 0;
   let lives = START_LIVES;
   let level = 1;
@@ -65,11 +77,20 @@ export function createDueloPixelGame(canvas: HTMLCanvasElement, cb: EngineCallba
     cb.onGameOver(Math.min(score, MAX_SCORE));
   }
   // ── Partida ───────────────────────────────────────────────────────────────
+  // Pelota quieta en el centro; al acabar serveT sale hacia el jugador.
+  function startServe() {
+    phase = "serve";
+    serveT = SERVE_MS;
+    ballX = SERVE_X;
+    ballY = SERVE_Y;
+    ballVx = 0;
+    ballVy = 0;
+    ballSpeed = SERVE_SPEED;
+  }
   function initGame() {
     playerY = PADDLE_START_Y;
     cpuY = PADDLE_START_Y;
-    ballX = SERVE_X;
-    ballY = SERVE_Y;
+    startServe();
     score = 0;
     lives = START_LIVES;
     level = 1;
@@ -102,6 +123,8 @@ export function createDueloPixelGame(canvas: HTMLCanvasElement, cb: EngineCallba
     g.restore();
   }
   function drawBall() {
+    // En el saque la pelota parpadea.
+    if (phase === "serve" && Math.floor(serveT / 120) % 2 === 1) return;
     g.save();
     g.shadowColor = YELLOW;
     g.shadowBlur = 10;
@@ -148,14 +171,75 @@ export function createDueloPixelGame(canvas: HTMLCanvasElement, cb: EngineCallba
     const y = playerY + (dir * PLAYER_SPEED * dt) / 1000;
     playerY = Math.max(FIELD_TOP, Math.min(FIELD_BOTTOM - PADDLE_H, y));
   }
+  // Saque: siempre hacia el jugador, con un ángulo aleatorio en ±SERVE_ANGLE.
+  function launchBall() {
+    const a = ((Math.random() * 2 - 1) * SERVE_ANGLE * Math.PI) / 180;
+    ballSpeed = SERVE_SPEED;
+    ballVx = -ballSpeed * Math.cos(a);
+    ballVy = ballSpeed * Math.sin(a);
+    phase = "playing";
+  }
+  // Devuelve la pelota desde una pala: el ángulo depende del punto de impacto.
+  // dirX es +1 hacia la CPU y −1 hacia el jugador.
+  function bounceOff(paddleY: number, dirX: 1 | -1) {
+    const offset = (ballY + BALL / 2 - (paddleY + PADDLE_H / 2)) / (PADDLE_H / 2 + BALL / 2);
+    const theta = (Math.max(-1, Math.min(1, offset)) * MAX_BOUNCE * Math.PI) / 180;
+    ballSpeed = Math.min(ballSpeed * SPEED_UP, MAX_SPEED);
+    ballVx = dirX * ballSpeed * Math.cos(theta);
+    ballVy = ballSpeed * Math.sin(theta);
+  }
+  const overlapsY = (paddleY: number) => ballY + BALL > paddleY && ballY < paddleY + PADDLE_H;
+  // Avanza la pelota en subpasos de como mucho SUBSTEP px para que no atraviese una pala.
+  function moveBall(dt: number) {
+    const dx = (ballVx * dt) / 1000;
+    const dy = (ballVy * dt) / 1000;
+    const n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / SUBSTEP));
+    for (let i = 0; i < n; i++) {
+      const prevLeft = ballX;
+      const prevRight = ballX + BALL;
+      ballX += dx / n;
+      ballY += dy / n;
+      if (ballY < FIELD_TOP) {
+        ballY = FIELD_TOP;
+        ballVy = -ballVy;
+      } else if (ballY + BALL > FIELD_BOTTOM) {
+        ballY = FIELD_BOTTOM - BALL;
+        ballVy = -ballVy;
+      }
+      const playerFace = PLAYER_X + PADDLE_W;
+      // Solo hay golpe al cruzar la cara de la pala; una pelota que ya la cruzó sigue de largo.
+      if (ballVx < 0 && prevLeft >= playerFace && ballX < playerFace && overlapsY(playerY)) {
+        ballX = playerFace;
+        bounceOff(playerY, 1);
+      } else if (ballVx > 0 && prevRight <= CPU_X && ballX + BALL > CPU_X && overlapsY(cpuY)) {
+        ballX = CPU_X - BALL;
+        bounceOff(cpuY, -1);
+      }
+      // Punto: la pelota sale por un lado. Las reglas del paso 7 cuentan quién lo gana.
+      if (ballX + BALL < 0 || ballX > W) {
+        startServe();
+        return;
+      }
+    }
+  }
+  function updateBall(dt: number) {
+    if (phase === "serve") {
+      serveT -= dt;
+      if (serveT <= 0) launchBall();
+      return;
+    }
+    moveBall(dt);
+  }
   // ── Loop principal ────────────────────────────────────────────────────────
   function loop(ts: number) {
     if (destroyed) return;
     // El tope evita saltos enormes al volver de una pestaña oculta.
     const dt = lastTime === null ? 0 : Math.min(ts - lastTime, DT_CAP_MS);
     lastTime = ts;
-    if (isActive()) movePlayer(dt);
-    else held.clear();
+    if (isActive()) {
+      movePlayer(dt);
+      updateBall(dt);
+    } else held.clear();
     draw();
     emitStats();
     if (over) notifyGameOver();
