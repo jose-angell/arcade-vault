@@ -1,10 +1,12 @@
 import type { EngineCallbacks, GameEngine } from "./types";
 import {
+  ANGLE_ERR,
   BALL,
   CPU_X,
   FIELD_BOTTOM,
   FIELD_TOP,
   H,
+  levelConfig,
   MAX_BOUNCE,
   MAX_SPEED,
   PADDLE_H,
@@ -31,6 +33,8 @@ const NET_X = 398;
 const PADDLE_START_Y = 275; // paletas centradas en el campo
 const SERVE_X = 394;
 const SERVE_Y = 314;
+const FIELD_CENTER = (FIELD_TOP + FIELD_BOTTOM) / 2; // 320: reposo de la CPU
+const CPU_DEADZONE = 4; // px: la CPU no corrige diferencias menores
 // W/S equivalen a ↑/↓; la botonera táctil entra por setKey con los códigos de las flechas.
 const UP_CODES = ["ArrowUp", "KeyW"];
 const DOWN_CODES = ["ArrowDown", "KeyS"];
@@ -48,6 +52,10 @@ export function createDueloPixelGame(canvas: HTMLCanvasElement, cb: EngineCallba
   let ballSpeed = SERVE_SPEED;
   let phase: "serve" | "playing" = "serve";
   let serveT = SERVE_MS; // ms que quedan de saque
+  let cpuTarget = FIELD_CENTER; // y a la que la CPU quiere llevar el centro de su pala
+  let cpuReactT = 0; // ms de reacción pendientes tras la devolución del jugador
+  let cpuErr = 0; // error (px) que la CPU arrastra en este tiro
+  let cpuPlanned = true; // false mientras la CPU aún no ha fijado su objetivo para este tiro
   let score = 0;
   let lives = START_LIVES;
   let level = 1;
@@ -86,6 +94,9 @@ export function createDueloPixelGame(canvas: HTMLCanvasElement, cb: EngineCallba
     ballVx = 0;
     ballVy = 0;
     ballSpeed = SERVE_SPEED;
+    cpuTarget = FIELD_CENTER;
+    cpuReactT = 0;
+    cpuPlanned = true;
   }
   function initGame() {
     playerY = PADDLE_START_Y;
@@ -181,24 +192,45 @@ export function createDueloPixelGame(canvas: HTMLCanvasElement, cb: EngineCallba
   }
   // Devuelve la pelota desde una pala: el ángulo depende del punto de impacto.
   // dirX es +1 hacia la CPU y −1 hacia el jugador.
+  // Devuelve el ángulo de salida en radianes (positivo = hacia abajo).
   function bounceOff(paddleY: number, dirX: 1 | -1) {
     const offset = (ballY + BALL / 2 - (paddleY + PADDLE_H / 2)) / (PADDLE_H / 2 + BALL / 2);
     const theta = (Math.max(-1, Math.min(1, offset)) * MAX_BOUNCE * Math.PI) / 180;
     ballSpeed = Math.min(ballSpeed * SPEED_UP, MAX_SPEED);
     ballVx = dirX * ballSpeed * Math.cos(theta);
     ballVy = ballSpeed * Math.sin(theta);
+    return theta;
+  }
+  // La CPU empieza a «pensar» cuando el jugador devuelve: elige su error (mayor cuanto más
+  // angulado es el tiro) y espera reactMs antes de fijar su objetivo.
+  function planCpu(theta: number) {
+    const cfg = levelConfig(level);
+    const errMax = cfg.errBase + ANGLE_ERR * Math.abs(Math.sin(theta));
+    cpuErr = (Math.random() * 2 - 1) * errMax;
+    cpuReactT = cfg.reactMs;
+    cpuPlanned = false;
+  }
+  // Centro de la pelota cuando llegue a la cara de la CPU (borde izquierdo en CPU_X − BALL),
+  // reflejando la trayectoria en los bordes del campo.
+  function predictBallY() {
+    const t = (CPU_X - BALL - ballX) / ballVx;
+    const lo = FIELD_TOP;
+    const range = FIELD_BOTTOM - BALL - FIELD_TOP;
+    let u = (ballY + ballVy * t - lo) % (2 * range);
+    if (u < 0) u += 2 * range;
+    if (u > range) u = 2 * range - u;
+    return lo + u + BALL / 2;
   }
   const overlapsY = (paddleY: number) => ballY + BALL > paddleY && ballY < paddleY + PADDLE_H;
   // Avanza la pelota en subpasos de como mucho SUBSTEP px para que no atraviese una pala.
   function moveBall(dt: number) {
-    const dx = (ballVx * dt) / 1000;
-    const dy = (ballVy * dt) / 1000;
-    const n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / SUBSTEP));
+    const n = Math.max(1, Math.ceil((Math.hypot(ballVx, ballVy) * dt) / 1000 / SUBSTEP));
     for (let i = 0; i < n; i++) {
       const prevLeft = ballX;
       const prevRight = ballX + BALL;
-      ballX += dx / n;
-      ballY += dy / n;
+      // La velocidad se lee en cada subpaso: un rebote o un golpe cambia la del siguiente.
+      ballX += (ballVx * dt) / 1000 / n;
+      ballY += (ballVy * dt) / 1000 / n;
       if (ballY < FIELD_TOP) {
         ballY = FIELD_TOP;
         ballVy = -ballVy;
@@ -210,7 +242,7 @@ export function createDueloPixelGame(canvas: HTMLCanvasElement, cb: EngineCallba
       // Solo hay golpe al cruzar la cara de la pala; una pelota que ya la cruzó sigue de largo.
       if (ballVx < 0 && prevLeft >= playerFace && ballX < playerFace && overlapsY(playerY)) {
         ballX = playerFace;
-        bounceOff(playerY, 1);
+        planCpu(bounceOff(playerY, 1));
       } else if (ballVx > 0 && prevRight <= CPU_X && ballX + BALL > CPU_X && overlapsY(cpuY)) {
         ballX = CPU_X - BALL;
         bounceOff(cpuY, -1);
@@ -221,6 +253,24 @@ export function createDueloPixelGame(canvas: HTMLCanvasElement, cb: EngineCallba
         return;
       }
     }
+  }
+  // CPU: con la pelota yendo hacia ella espera su reacción, predice y se mueve a toda velocidad;
+  // si no, vuelve al centro a media velocidad. Con |cpuErr| > 51 falla aunque llegue a tiempo.
+  function moveCpu(dt: number) {
+    const cfg = levelConfig(level);
+    let speed = cfg.cpuSpeed / 2;
+    if (phase === "playing" && ballVx > 0) {
+      speed = cfg.cpuSpeed;
+      if (cpuReactT > 0) cpuReactT -= dt;
+      else if (!cpuPlanned) {
+        cpuTarget = predictBallY() + cpuErr;
+        cpuPlanned = true;
+      }
+    } else cpuTarget = FIELD_CENTER;
+    const diff = cpuTarget - (cpuY + PADDLE_H / 2);
+    if (Math.abs(diff) <= CPU_DEADZONE) return;
+    const step = Math.min(Math.abs(diff), (speed * dt) / 1000) * Math.sign(diff);
+    cpuY = Math.max(FIELD_TOP, Math.min(FIELD_BOTTOM - PADDLE_H, cpuY + step));
   }
   function updateBall(dt: number) {
     if (phase === "serve") {
@@ -239,6 +289,7 @@ export function createDueloPixelGame(canvas: HTMLCanvasElement, cb: EngineCallba
     if (isActive()) {
       movePlayer(dt);
       updateBall(dt);
+      moveCpu(dt);
     } else held.clear();
     draw();
     emitStats();
