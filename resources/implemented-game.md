@@ -8,3 +8,4 @@
 | `asteroides`  | ASTEROIDES  | SHOOTER   | cyan    | Pulveriza asteroides en gravedad cero.             |
 | `cruce-temerario` | CRUCE TEMERARIO | ARCADE | yellow | Cruza vía, carretera y río sin acabar hecho papilla. |
 | `racimo-neon` | RACIMO NEÓN | PUZZLE | cyan | Junta tres esferas del mismo color antes de que baje el techo. |
+| `duelo-pixel` | DUELO PIXEL | VERSUS | cyan | Devuelve la pelota a una CPU que aprende y alarga el rally. |

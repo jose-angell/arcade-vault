@@ -1,6 +1,6 @@
 # SPEC GJ duelo-pixel 02 — Juego DUELO PIXEL jugable con leaderboard
 
-> **Estado:** aprobado
+> **Estado:** implementado
 > **Depende de:** SPEC 05, SPEC 06, `specs/game-jam/duelo-pixel/01-catalogo-y-portada.md`
 > **Fecha:** 2026-12-14
 > **Objetivo:** Crear DUELO PIXEL, un duelo de palas contra una CPU que aprende en el que cada rally largo multiplica los puntos, como motor TypeScript en el CRT de `/juegos/duelo-pixel/jugar`, con HUD real y leaderboard en Supabase.
@@ -195,39 +195,39 @@ Convenciones del motor:
 
 ## Criterios de aceptación
 
-- [ ] `npm run build` y `npm run lint` terminan sin errores.
-- [ ] En `/juegos/duelo-pixel/jugar` el CRT muestra la franja del HUD, la red central, la pala cian a la izquierda, la pala magenta a la derecha y la pelota amarilla.
-- [ ] Mantener ↑ o ↓ (o `W`/`S`, o ▲ ▼ en la botonera) mueve la pala del jugador, que nunca sale del campo.
-- [ ] Mantener ↑ y ↓ a la vez deja la pala quieta.
-- [ ] Cada saque sale hacia la pala del jugador tras una pausa de 1 s con la pelota parpadeando en el centro.
-- [ ] La pelota rebota en los bordes superior e inferior y nunca sale por ellos.
-- [ ] Un golpe con el centro de la pala devuelve la pelota en horizontal y uno con el extremo la devuelve inclinada hacia ese lado.
-- [ ] La pelota va más rápida tras cada golpe de pala y nunca supera 900 px/s.
-- [ ] Una pelota que ya ha cruzado la cara de la pala no rebota desde detrás.
-- [ ] La CPU sigue la pelota con retraso visible en el nivel 1 y falla algún tiro plano.
-- [ ] A partir del nivel 7 la CPU sigue devolviendo tiros planos, pero los tiros con el extremo de la pala la superan alguna vez.
-- [ ] La primera y la segunda devolución de un punto suman exactamente 10 cada una, y la tercera suma exactamente 20.
-- [ ] El HUD del canvas muestra `RALLY N · xM` y el multiplicador nunca pasa de ×8.
-- [ ] Ganar un punto en el nivel 1 con un rally de 2 devoluciones suma exactamente 100 además de las devoluciones.
-- [ ] Encajar un punto resta una vida, vacía un cuadrado junto a `TÚ` y pone el rally a 0.
-- [ ] Tras ganar 3 puntos, el nivel pasa a 2, el saque muestra `LA CPU APRENDE` / `NIVEL 2` y el texto de la derecha pasa a `CPU v2`.
-- [ ] Encajar el quinto punto termina la partida.
-- [ ] Al perder, el canvas dibuja GAME OVER / PUNTAJE: N y se abre el modal con la misma puntuación.
-- [ ] El canvas es nítido con `devicePixelRatio` 2 y llena el `.crt-screen` sin deformarse.
-- [ ] El HUD de la plataforma (Puntuación, Vidas, Nivel) coincide con el del canvas, y Vidas empieza con 5 ♥.
-- [ ] PAUSA congela el juego y REANUDAR continúa sin saltos. `P` y `Esc` hacen lo mismo.
-- [ ] Un movimiento mantenido al pausar no sigue moviendo la pala al reanudar.
-- [ ] Cambiar de pestaña o de ventana pausa el juego automáticamente.
-- [ ] FIN abre el modal con la puntuación actual y el juego deja de responder a teclas.
-- [ ] JUGAR DE NUEVO empieza una partida con 0 puntos, 5 vidas, nivel 01, las palas centradas y un saque nuevo.
-- [ ] Escribir en el input de iniciales del modal (incluidas W y S) no mueve la pala.
-- [ ] Las flechas no hacen scroll de la página mientras se juega.
-- [ ] Con emulación táctil aparece la botonera ▲ ▼ y funciona manteniendo cada botón. En escritorio no aparece. La leyenda `↑ W · ↓ S MOVER · P PAUSA` se ve bajo el CRT.
-- [ ] Al salir con SALIR y volver a entrar hay una sola instancia, también en dev con Strict Mode, y sin errores en consola.
-- [ ] Guardar con iniciales `TEST_01` muestra ▸ PUNTUACIÓN GUARDADA_ y la fila aparece en el salón y en `/juegos/duelo-pixel` sin reiniciar el servidor.
-- [ ] Tras guardar, el récord y las partidas de DUELO PIXEL en la tarjeta y el detalle reflejan la nueva fila.
-- [ ] Los juegos mock (p. ej. `/juegos/gloton/jugar`) siguen con la arena mock y el guardado simulado.
-- [ ] La consola no muestra errores de hidratación en `/juegos/duelo-pixel/jugar`.
+- [x] `npm run build` y `npm run lint` terminan sin errores.
+- [x] En `/juegos/duelo-pixel/jugar` el CRT muestra la franja del HUD, la red central, la pala cian a la izquierda, la pala magenta a la derecha y la pelota amarilla.
+- [x] Mantener ↑ o ↓ (o `W`/`S`, o ▲ ▼ en la botonera) mueve la pala del jugador, que nunca sale del campo.
+- [x] Mantener ↑ y ↓ a la vez deja la pala quieta.
+- [x] Cada saque sale hacia la pala del jugador tras una pausa de 1 s con la pelota parpadeando en el centro.
+- [x] La pelota rebota en los bordes superior e inferior y nunca sale por ellos.
+- [x] Un golpe con el centro de la pala devuelve la pelota en horizontal y uno con el extremo la devuelve inclinada hacia ese lado.
+- [x] La pelota va más rápida tras cada golpe de pala y nunca supera 900 px/s.
+- [x] Una pelota que ya ha cruzado la cara de la pala no rebota desde detrás.
+- [x] La CPU sigue la pelota con retraso visible en el nivel 1 y falla algún tiro plano.
+- [x] A partir del nivel 7 la CPU sigue devolviendo tiros planos, pero los tiros con el extremo de la pala la superan alguna vez.
+- [x] La primera y la segunda devolución de un punto suman exactamente 10 cada una, y la tercera suma exactamente 20.
+- [x] El HUD del canvas muestra `RALLY N · xM` y el multiplicador nunca pasa de ×8.
+- [x] Ganar un punto en el nivel 1 con un rally de 2 devoluciones suma exactamente 100 además de las devoluciones.
+- [x] Encajar un punto resta una vida, vacía un cuadrado junto a `TÚ` y pone el rally a 0.
+- [x] Tras ganar 3 puntos, el nivel pasa a 2, el saque muestra `LA CPU APRENDE` / `NIVEL 2` y el texto de la derecha pasa a `CPU v2`.
+- [x] Encajar el quinto punto termina la partida.
+- [x] Al perder, el canvas dibuja GAME OVER / PUNTAJE: N y se abre el modal con la misma puntuación.
+- [x] El canvas es nítido con `devicePixelRatio` 2 y llena el `.crt-screen` sin deformarse.
+- [x] El HUD de la plataforma (Puntuación, Vidas, Nivel) coincide con el del canvas, y Vidas empieza con 5 ♥.
+- [x] PAUSA congela el juego y REANUDAR continúa sin saltos. `P` y `Esc` hacen lo mismo.
+- [x] Un movimiento mantenido al pausar no sigue moviendo la pala al reanudar.
+- [x] Cambiar de pestaña o de ventana pausa el juego automáticamente.
+- [x] FIN abre el modal con la puntuación actual y el juego deja de responder a teclas.
+- [x] JUGAR DE NUEVO empieza una partida con 0 puntos, 5 vidas, nivel 01, las palas centradas y un saque nuevo.
+- [x] Escribir en el input de iniciales del modal (incluidas W y S) no mueve la pala.
+- [x] Las flechas no hacen scroll de la página mientras se juega.
+- [x] Con emulación táctil aparece la botonera ▲ ▼ y funciona manteniendo cada botón. En escritorio no aparece. La leyenda `↑ W · ↓ S MOVER · P PAUSA` se ve bajo el CRT.
+- [x] Al salir con SALIR y volver a entrar hay una sola instancia, también en dev con Strict Mode, y sin errores en consola.
+- [x] Guardar con iniciales `TEST_01` muestra ▸ PUNTUACIÓN GUARDADA_ y la fila aparece en el salón y en `/juegos/duelo-pixel` sin reiniciar el servidor.
+- [x] Tras guardar, el récord y las partidas de DUELO PIXEL en la tarjeta y el detalle reflejan la nueva fila.
+- [x] Los juegos mock (p. ej. `/juegos/gloton/jugar`) siguen con la arena mock y el guardado simulado.
+- [x] La consola no muestra errores de hidratación en `/juegos/duelo-pixel/jugar`.
 
 ## Decisiones
 

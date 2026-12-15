@@ -2,6 +2,7 @@ import { createAsteroidsGame } from "./asteroids";
 import { createCaidaLibreGame } from "./caida-libre";
 import { createCruceTemerarioGame } from "./cruce-temerario";
 import { createCulebraGame } from "./culebra";
+import { createDueloPixelGame } from "./duelo-pixel";
 import { createRacimoNeonGame } from "./racimo-neon";
 import { createRompemurosGame } from "./rompemuros";
 import type { EngineEntry } from "./types";
@@ -29,6 +30,13 @@ export const ENGINES: Partial<Record<string, EngineEntry>> = {
       { label: "◀", code: "ArrowLeft", legend: "← A" },
       { label: "▼", code: "ArrowDown", legend: "↓ S" },
       { label: "▶", code: "ArrowRight", legend: "→ D GIRAR" },
+    ],
+  },
+  "duelo-pixel": {
+    create: createDueloPixelGame,
+    controls: [
+      { label: "▲", code: "ArrowUp", legend: "↑ W" },
+      { label: "▼", code: "ArrowDown", legend: "↓ S MOVER" },
     ],
   },
   "cruce-temerario": {
