@@ -1,6 +1,6 @@
 # SPEC GJ duelo-pixel 01 — DUELO PIXEL: catálogo y portada
 
-> **Estado:** aprobado
+> **Estado:** implementado
 > **Depende de:** SPEC 05, SPEC 06
 > **Fecha:** 2026-12-14
 > **Objetivo:** Sustituir el mock `duelo-pixel` del catálogo de Supabase por la ficha de DUELO PIXEL, con su portada `.cover-duelo-pixel` y en la misma posición de la biblioteca, todavía sin motor.
@@ -102,19 +102,19 @@ Portada en `app/globals.css`, en el lugar que ocupaba `.cover-duelo` y con la mi
 
 ## Criterios de aceptación
 
-- [ ] `npm run build` y `npm run lint` terminan sin errores.
-- [ ] `public.games` tiene una sola fila `duelo-pixel` con `title` `DUELO PIXEL`, `cat` `VERSUS`, `color` `cyan` y `cover` `cover-duelo-pixel`.
-- [ ] El `sort_order` de `duelo-pixel` sigue siendo 8 y el de los demás juegos no cambia.
-- [ ] `short` y `long` de `duelo-pixel` coinciden con los de la migración, y `long` ya no menciona la partida a dos jugadores.
-- [ ] La biblioteca muestra DUELO PIXEL en la misma posición que el mock, entre RANARIA y CRUCE TEMERARIO, con la portada `.cover-duelo-pixel`.
-- [ ] La portada muestra la red central discontinua, la pala cian a la izquierda, la pala magenta a la derecha y la pelota amarilla con su estela, sin imágenes externas.
-- [ ] `app/globals.css` ya no contiene `.cover-duelo {` ni `.cover-duelo::after`.
-- [ ] El filtro VERSUS de la biblioteca incluye DUELO PIXEL.
-- [ ] `/juegos/duelo-pixel` muestra el título, la descripción larga nueva y un top 10 vacío.
-- [ ] `/juegos/duelo-pixel/jugar` muestra la arena mock y su guardado simulado.
-- [ ] `get_advisors` de seguridad no reporta avisos nuevos tras la migración.
-- [ ] Los demás juegos, incluidos los mocks `gloton`, `ranaria` e `invasores`, siguen en la biblioteca con su portada y su orden.
-- [ ] `/juegos/racimo-neon/jugar` sigue cargando su motor real.
+- [x] `npm run build` y `npm run lint` terminan sin errores.
+- [x] `public.games` tiene una sola fila `duelo-pixel` con `title` `DUELO PIXEL`, `cat` `VERSUS`, `color` `cyan` y `cover` `cover-duelo-pixel`.
+- [x] El `sort_order` de `duelo-pixel` sigue siendo 8 y el de los demás juegos no cambia.
+- [x] `short` y `long` de `duelo-pixel` coinciden con los de la migración, y `long` ya no menciona la partida a dos jugadores.
+- [x] La biblioteca muestra DUELO PIXEL en la misma posición que el mock, entre RANARIA y CRUCE TEMERARIO, con la portada `.cover-duelo-pixel`.
+- [x] La portada muestra la red central discontinua, la pala cian a la izquierda, la pala magenta a la derecha y la pelota amarilla con su estela, sin imágenes externas.
+- [x] `app/globals.css` ya no contiene `.cover-duelo {` ni `.cover-duelo::after`.
+- [x] El filtro VERSUS de la biblioteca incluye DUELO PIXEL.
+- [x] `/juegos/duelo-pixel` muestra el título, la descripción larga nueva y un top 10 vacío.
+- [x] `/juegos/duelo-pixel/jugar` muestra la arena mock y su guardado simulado.
+- [x] `get_advisors` de seguridad no reporta avisos nuevos tras la migración.
+- [x] Los demás juegos, incluidos los mocks `gloton`, `ranaria` e `invasores`, siguen en la biblioteca con su portada y su orden.
+- [x] `/juegos/racimo-neon/jugar` sigue cargando su motor real.
 
 ## Decisiones
 
