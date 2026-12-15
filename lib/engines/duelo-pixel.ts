@@ -7,6 +7,7 @@ import {
   H,
   PADDLE_H,
   PADDLE_W,
+  PLAYER_SPEED,
   PLAYER_X,
   START_LIVES,
   W,
@@ -23,6 +24,9 @@ const NET_X = 398;
 const PADDLE_START_Y = 275; // paletas centradas en el campo
 const SERVE_X = 394;
 const SERVE_Y = 314;
+// W/S equivalen a ↑/↓; la botonera táctil entra por setKey con los códigos de las flechas.
+const UP_CODES = ["ArrowUp", "KeyW"];
+const DOWN_CODES = ["ArrowDown", "KeyS"];
 export function createDueloPixelGame(canvas: HTMLCanvasElement, cb: EngineCallbacks): GameEngine {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas 2D no disponible");
@@ -41,6 +45,7 @@ export function createDueloPixelGame(canvas: HTMLCanvasElement, cb: EngineCallba
   let destroyed = false;
   let gameOverNotified = false;
   let rafId = 0;
+  const held = new Set<string>(); // códigos de movimiento mantenidos (teclado y botonera)
   let lastStats: { score: number; lives: number; level: number } | null = null;
   function emitStats() {
     const s = Math.min(score, MAX_SCORE);
@@ -115,19 +120,50 @@ export function createDueloPixelGame(canvas: HTMLCanvasElement, cb: EngineCallba
     drawPaddle(CPU_X, cpuY, MAGENTA);
     drawBall();
   }
+  // ── Entrada ───────────────────────────────────────────────────────────────
+  const isActive = () => !paused && !over;
+  const isMoveCode = (code: string) => UP_CODES.includes(code) || DOWN_CODES.includes(code);
+  const isHeld = (codes: string[]) => codes.some((c) => held.has(c));
+  // Teclado y botonera táctil entran por aquí, así se comportan igual.
+  function keyChange(code: string, down: boolean) {
+    if (!isMoveCode(code)) return;
+    if (!down) held.delete(code);
+    else if (isActive()) held.add(code);
+  }
+  function isTypingTarget(t: EventTarget | null) {
+    return t instanceof HTMLElement && (t.tagName === "INPUT" || t.tagName === "TEXTAREA");
+  }
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (isTypingTarget(e.target)) return;
+    if (isMoveCode(e.code) && isActive()) e.preventDefault();
+    keyChange(e.code, true);
+  };
+  // Soltar siempre se procesa, aunque el foco esté en un input, para no dejar teclas pegadas.
+  const onKeyUp = (e: KeyboardEvent) => keyChange(e.code, false);
+  // ── Actualización ─────────────────────────────────────────────────────────
+  // Con las dos teclas mantenidas la pala no se mueve. Se acota al campo.
+  function movePlayer(dt: number) {
+    const dir = (isHeld(DOWN_CODES) ? 1 : 0) - (isHeld(UP_CODES) ? 1 : 0);
+    if (dir === 0) return;
+    const y = playerY + (dir * PLAYER_SPEED * dt) / 1000;
+    playerY = Math.max(FIELD_TOP, Math.min(FIELD_BOTTOM - PADDLE_H, y));
+  }
   // ── Loop principal ────────────────────────────────────────────────────────
   function loop(ts: number) {
     if (destroyed) return;
     // El tope evita saltos enormes al volver de una pestaña oculta.
     const dt = lastTime === null ? 0 : Math.min(ts - lastTime, DT_CAP_MS);
     lastTime = ts;
-    void dt; // las reglas de los pasos siguientes lo usan para avanzar el juego
+    if (isActive()) movePlayer(dt);
+    else held.clear();
     draw();
     emitStats();
     if (over) notifyGameOver();
     rafId = requestAnimationFrame(loop);
   }
   // ── API pública ───────────────────────────────────────────────────────────
+  window.addEventListener("keydown", onKeyDown);
+  window.addEventListener("keyup", onKeyUp);
   initGame();
   emitStats();
   rafId = requestAnimationFrame(loop);
@@ -135,30 +171,36 @@ export function createDueloPixelGame(canvas: HTMLCanvasElement, cb: EngineCallba
     pause() {
       if (paused) return;
       paused = true;
+      held.clear();
     },
     resume() {
       if (!paused) return;
       paused = false;
       lastTime = null; // evita un dt gigante tras la pausa
+      held.clear();
     },
     restart() {
       initGame();
       paused = false;
       lastTime = null;
+      held.clear();
       emitStats();
     },
     end() {
       if (over) return;
       over = true;
       paused = false;
+      held.clear();
       notifyGameOver();
     },
-    setKey() {
-      // La entrada llega en el paso 4.
+    setKey(code: string, down: boolean) {
+      keyChange(code, down);
     },
     destroy() {
       destroyed = true;
       cancelAnimationFrame(rafId);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
     },
   };
 }
