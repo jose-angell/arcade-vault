@@ -939,20 +939,40 @@ a {
     radial-gradient(circle at 50% 55%, var(--green) 0 14px, transparent 15px);
   filter: drop-shadow(0 0 8px rgba(0, 255, 136, 0.5));
 }
-.cover-duelo {
-  background: #0a0a18;
+/* DUELO PIXEL: cancha azul noche con líneas de barrido, red discontinua, palas cian y magenta y pelota cuadrada con estela */
+.cover-duelo-pixel {
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 245, 255, 0.05) 0 2px, transparent 2px 6px),
+    linear-gradient(180deg, #0a1030, #070b1f);
 }
-.cover-duelo::after {
+.cover-duelo-pixel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+      180deg,
+      rgba(200, 210, 255, 0.35) 0 12px,
+      transparent 12px 24px
+    )
+    50% 0 / 3px 100% no-repeat;
+}
+.cover-duelo-pixel::after {
   content: "";
   position: absolute;
   inset: 0;
   background:
-    repeating-linear-gradient(0deg, var(--ink) 0 10px, transparent 10px 20px) 50% 0/2px 100%
+    /* pelota y estela hacia la pala cian */
+    linear-gradient(var(--yellow), var(--yellow)) calc(50% - 44px) calc(50% + 18px) / 14px 14px
       no-repeat,
-    linear-gradient(var(--cyan), var(--cyan)) 6% 35%/6px 30% no-repeat,
-    linear-gradient(var(--magenta), var(--magenta)) 88% 35%/6px 30% no-repeat,
-    radial-gradient(circle at 60% 60%, var(--yellow) 0 5px, transparent 6px);
-  filter: drop-shadow(0 0 6px rgba(0, 245, 255, 0.4));
+    linear-gradient(rgba(245, 255, 0, 0.6), rgba(245, 255, 0, 0.6)) calc(50% - 22px)
+      calc(50% + 8px) / 12px 12px no-repeat,
+    linear-gradient(rgba(245, 255, 0, 0.32), rgba(245, 255, 0, 0.32)) calc(50% - 2px)
+      calc(50% - 2px) / 10px 10px no-repeat,
+    linear-gradient(rgba(245, 255, 0, 0.14), rgba(245, 255, 0, 0.14)) calc(50% + 16px)
+      calc(50% - 10px) / 8px 8px no-repeat,
+    /* pala cian */ linear-gradient(var(--cyan), var(--cyan)) 8% 38% / 8px 32% no-repeat,
+    /* pala magenta */ linear-gradient(var(--magenta), var(--magenta)) 90% 22% / 8px 32% no-repeat;
+  filter: drop-shadow(0 0 7px rgba(0, 245, 255, 0.55));
 }
 /* ===== detail screen ===== */
 .av-detail {
