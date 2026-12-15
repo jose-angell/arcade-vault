@@ -2,17 +2,20 @@ import type { EngineCallbacks, GameEngine } from "./types";
 import {
   ANGLE_ERR,
   BALL,
+  BANNER_MS,
   CPU_X,
   FIELD_BOTTOM,
   FIELD_TOP,
   H,
   levelConfig,
   MAX_BOUNCE,
+  MAX_MULT,
   MAX_SPEED,
   PADDLE_H,
   PADDLE_W,
   PLAYER_SPEED,
   PLAYER_X,
+  POINTS_PER_LEVEL,
   SERVE_ANGLE,
   SERVE_MS,
   SERVE_SPEED,
@@ -58,7 +61,10 @@ export function createDueloPixelGame(canvas: HTMLCanvasElement, cb: EngineCallba
   let cpuPlanned = true; // false mientras la CPU aún no ha fijado su objetivo para este tiro
   let score = 0;
   let lives = START_LIVES;
-  let level = 1;
+  let level = 1; // versión de la CPU
+  let rally = 0; // devoluciones del jugador en el punto actual
+  let pointsWon = 0; // puntos que ha ganado el jugador en la partida
+  let banner = false; // el siguiente saque muestra «LA CPU APRENDE»
   let lastTime: number | null = null;
   let over = false;
   let paused = false;
@@ -88,7 +94,7 @@ export function createDueloPixelGame(canvas: HTMLCanvasElement, cb: EngineCallba
   // Pelota quieta en el centro; al acabar serveT sale hacia el jugador.
   function startServe() {
     phase = "serve";
-    serveT = SERVE_MS;
+    serveT = banner ? BANNER_MS : SERVE_MS;
     ballX = SERVE_X;
     ballY = SERVE_Y;
     ballVx = 0;
@@ -101,6 +107,9 @@ export function createDueloPixelGame(canvas: HTMLCanvasElement, cb: EngineCallba
   function initGame() {
     playerY = PADDLE_START_Y;
     cpuY = PADDLE_START_Y;
+    rally = 0;
+    pointsWon = 0;
+    banner = false;
     startServe();
     score = 0;
     lives = START_LIVES;
@@ -189,6 +198,37 @@ export function createDueloPixelGame(canvas: HTMLCanvasElement, cb: EngineCallba
     ballVx = -ballSpeed * Math.cos(a);
     ballVy = ballSpeed * Math.sin(a);
     phase = "playing";
+    banner = false;
+  }
+  // ── Reglas ────────────────────────────────────────────────────────────────
+  const addScore = (n: number) => {
+    score = Math.min(score + n, MAX_SCORE);
+  };
+  // ×1 con rally 1–2, ×2 con 3–5, ×3 con 6–8… hasta ×MAX_MULT.
+  const multiplier = () => Math.min(MAX_MULT, 1 + Math.floor(rally / 3));
+  // Cada devolución del jugador suma 10 × multiplicador y alarga el rally.
+  function registerReturn() {
+    rally++;
+    addScore(10 * multiplier());
+  }
+  // Punto del jugador: bonus con el multiplicador y el nivel anteriores al punto. Cada
+  // POINTS_PER_LEVEL puntos la CPU aprende (sube el nivel) y el siguiente saque muestra el banner.
+  function playerWinsPoint() {
+    addScore(100 * level * multiplier());
+    pointsWon++;
+    if (pointsWon % POINTS_PER_LEVEL === 0) {
+      level++;
+      banner = true;
+    }
+    rally = 0;
+    startServe();
+  }
+  // Punto de la CPU: el jugador pierde una vida; sin vidas termina la partida.
+  function cpuWinsPoint() {
+    lives--;
+    rally = 0;
+    if (lives <= 0) over = true;
+    else startServe();
   }
   // Devuelve la pelota desde una pala: el ángulo depende del punto de impacto.
   // dirX es +1 hacia la CPU y −1 hacia el jugador.
@@ -242,14 +282,19 @@ export function createDueloPixelGame(canvas: HTMLCanvasElement, cb: EngineCallba
       // Solo hay golpe al cruzar la cara de la pala; una pelota que ya la cruzó sigue de largo.
       if (ballVx < 0 && prevLeft >= playerFace && ballX < playerFace && overlapsY(playerY)) {
         ballX = playerFace;
+        registerReturn();
         planCpu(bounceOff(playerY, 1));
       } else if (ballVx > 0 && prevRight <= CPU_X && ballX + BALL > CPU_X && overlapsY(cpuY)) {
         ballX = CPU_X - BALL;
         bounceOff(cpuY, -1);
       }
-      // Punto: la pelota sale por un lado. Las reglas del paso 7 cuentan quién lo gana.
-      if (ballX + BALL < 0 || ballX > W) {
-        startServe();
+      // Punto: la pelota sale por un lado.
+      if (ballX + BALL < 0) {
+        cpuWinsPoint();
+        return;
+      }
+      if (ballX > W) {
+        playerWinsPoint();
         return;
       }
     }
