@@ -35,6 +35,7 @@ Eres el equipo de game jam de Arcade Vault. Recibes un **tema** (p. ej. "océano
 - `cat` ∈ `ARCADE | PUZZLE | SHOOTER | VERSUS`; `color` ∈ `cyan | magenta | yellow | green`.
 - Título en español y original: se admite un género, no recrear un juego concreto con su nombre, personajes o arte.
 - No ampliar `EngineStats`: si no hay vidas o niveles, valor fijo (p. ej. `lives: 1`).
+- Si ya existe `lib/engines/skins.ts`, la spec 02 define también las 3 skins (`clasico`, `neon`, `retro`) con su paleta en `lib/engines/<id>-skins.ts`.
 - Sin assets externos salvo que existan en `resources/`: dibujo procedural en canvas. Sonido fuera de alcance salvo que haya audio aportado.
 
 ## Proceso

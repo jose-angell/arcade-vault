@@ -25,6 +25,7 @@ No hay test runner configurado.
 - Hook `PostToolUse` (`.claude/settings.json` → `.claude/hooks/format-and-lint.mjs`): tras cada Write/Edit ejecuta Prettier y `eslint --fix --max-warnings 0` con `no-multiple-empty-lines` a 0. No deja líneas en blanco en JS/TS y las quita en CSS. Si falla, el error vuelve a Claude: corrígelo, no lo saltes.
 - Agente `game-planner` (`.claude/agents/game-planner.md`, solo a nivel de proyecto): decide qué juego encaja con la plataforma y registra cada sugerencia y su estado en `resources/game-suggestions-todo.md`, que es su memoria para no repetirse. Flujo: `game-planner` → `/nuevo-juego` → `/spec-impl`.
 - Agente `game-jam` (`.claude/agents/game-jam.md`): dado un tema, diseña 3 juegos y escribe 2 specs por juego en `specs/game-jam/<id>/` (`01-catalogo-y-portada.md` y `02-motor-y-leaderboard.md`, en borrador, con el formato de `specs/07–09`). Añade los juegos al TO DO con la marca `[game-jam: <tema>]`. No escribe código; tras revisar, se ejecuta `/spec-impl specs/game-jam/<id>/01-catalogo-y-portada.md` y luego la `02`.
+- Agente `skin-designer` (`.claude/agents/skin-designer.md`): revisa que todo juego con motor tenga al menos 3 skins (`clasico` por defecto, `neon` y `retro`). Audita `lib/engines/`, escribe specs en borrador en `specs/skins/` (`00-sistema-de-skins.md` y una por juego) y mantiene `resources/skins-status.md`. No escribe código; después se ejecuta `/spec-impl specs/skins/00-sistema-de-skins.md` y luego la de cada juego. El selector de skin va en `/juegos/[id]/jugar` y se recuerda en `localStorage` (`av:skin:<id>`).
 - MCP `supabase` (`.mcp.json`): migraciones con `apply_migration`, consultas con `execute_sql` y tipos con `generate_typescript_types`.
 
 ## Skills
@@ -76,6 +77,7 @@ No hay autenticación real. `components/session-provider.tsx` (`useSession`) gua
 2. Motor en `lib/engines/<id>.ts` y registro en `ENGINES`.
 3. Clase `.cover-<id>` en `app/globals.css`.
 4. Migración en `supabase/migrations/` que inserta o reemplaza la fila en `games` (heredando `sort_order`), y regenerar `database.types.ts`.
+5. Una vez implementado el sistema de skins (`lib/engines/skins.ts`): paleta con las 3 skins (`clasico`, `neon`, `retro`) en `lib/engines/<id>-skins.ts`; `skin-designer` audita que se cumpla.
 
 ### Contacto
 
