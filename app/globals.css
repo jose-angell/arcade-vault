@@ -1234,6 +1234,120 @@ a {
   background: var(--green);
   box-shadow: 0 0 6px var(--green);
 }
+/* selector de skin bajo el CRT: tres "canales" con su muestra de paleta */
+.skin-picker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 16px;
+}
+.skin-picker-label {
+  font-family: var(--pixel);
+  font-size: 8px;
+  letter-spacing: 0.2em;
+  color: var(--ink-faint);
+}
+.skin-picker-options {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  background: var(--bg-2);
+  padding: 3px;
+  gap: 3px;
+}
+.skin-chip {
+  --chip: var(--ink);
+  --chip-glow: rgba(230, 233, 255, 0.35);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  font-family: var(--pixel);
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  color: var(--ink-dim);
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition:
+    color 140ms,
+    border-color 140ms,
+    box-shadow 160ms,
+    background 140ms;
+}
+.skin-chip:hover {
+  color: var(--chip);
+}
+.skin-chip:focus-visible {
+  outline: 1px dashed var(--chip);
+  outline-offset: 2px;
+}
+.skin-chip[aria-pressed="true"] {
+  color: var(--chip);
+  border-color: var(--chip);
+  background: rgba(255, 255, 255, 0.03);
+  box-shadow: inset 0 0 10px var(--chip-glow);
+}
+.skin-swatch {
+  display: inline-flex;
+  gap: 2px;
+}
+.skin-swatch i {
+  width: 5px;
+  height: 10px;
+  display: block;
+}
+.skin-chip.skin-clasico .skin-swatch i {
+  background: #fff;
+}
+.skin-chip.skin-clasico .skin-swatch i:nth-child(2) {
+  background: #000;
+  outline: 1px solid #fff;
+  outline-offset: -1px;
+}
+.skin-chip.skin-clasico .skin-swatch i:nth-child(3) {
+  background: #0ff;
+}
+.skin-chip.skin-neon {
+  --chip: #ff3df5;
+  --chip-glow: rgba(255, 61, 245, 0.45);
+}
+.skin-chip.skin-neon[aria-pressed="true"] {
+  text-shadow: 0 0 6px rgba(255, 61, 245, 0.8);
+  box-shadow:
+    0 0 12px rgba(255, 61, 245, 0.45),
+    inset 0 0 10px rgba(255, 61, 245, 0.35);
+}
+.skin-chip.skin-neon .skin-swatch i {
+  background: #ff3df5;
+  box-shadow: 0 0 4px #ff3df5;
+}
+.skin-chip.skin-neon .skin-swatch i:nth-child(2) {
+  background: #00f5ff;
+  box-shadow: 0 0 4px #00f5ff;
+}
+.skin-chip.skin-neon .skin-swatch i:nth-child(3) {
+  background: #f5ff00;
+  box-shadow: 0 0 4px #f5ff00;
+}
+.skin-chip.skin-retro {
+  --chip: #33ff66;
+  --chip-glow: transparent;
+}
+.skin-chip.skin-retro[aria-pressed="true"] {
+  background:
+    repeating-linear-gradient(0deg, rgba(51, 255, 102, 0.08) 0 1px, transparent 1px 3px), #020a04;
+}
+.skin-chip.skin-retro .skin-swatch i {
+  background: #33ff66;
+}
+.skin-chip.skin-retro .skin-swatch i:nth-child(2) {
+  background: #1f9e3a;
+}
+.skin-chip.skin-retro .skin-swatch i:nth-child(3) {
+  background: #b6ff9e;
+}
 /* leyenda y botonera táctil bajo el CRT */
 .controls-legend {
   margin-top: 14px;

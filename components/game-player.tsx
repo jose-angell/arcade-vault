@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSession } from "@/components/session-provider";
 import { GameCanvas } from "@/components/game-canvas";
+import { SkinPicker, useGameSkin } from "@/components/skin-picker";
 import { ControlsLegend, TouchControls } from "@/components/touch-controls";
 import { ENGINES } from "@/lib/engines";
 import type { EngineStats, GameEngine } from "@/lib/engines/types";
@@ -11,7 +12,6 @@ import { saveScore } from "@/app/juegos/[id]/jugar/actions";
 const LIVES = 3;
 const POINTS_PER_LEVEL = 2500;
 const NAME_RE = /^[A-Z0-9_]{1,10}$/;
-
 type SaveStatus = "idle" | "saving" | "saved" | "error";
 export function GamePlayer({ game }: { game: Game }) {
   const { user } = useSession();
@@ -25,6 +25,8 @@ export function GamePlayer({ game }: { game: Game }) {
   const [over, setOver] = useState(false);
   const [name, setName] = useState(user ? user.name : "INVITADO");
   const [status, setStatus] = useState<SaveStatus>("idle");
+  // Skin visual recordada por juego; cambiarla no toca la partida.
+  const [skin, setSkin] = useGameSkin(game.id);
   // Puntuación simulada. El azar vive solo dentro del intervalo (nunca en el
   // render), así que no hay hydration mismatch.
   useEffect(() => {
@@ -84,7 +86,6 @@ export function GamePlayer({ game }: { game: Game }) {
     }
   };
   const nameValid = NAME_RE.test(name);
-
   const save = async () => {
     if (!nameValid || status === "saving") return;
     // Juegos sin motor: el guardado sigue simulado y no crea filas.
@@ -100,7 +101,6 @@ export function GamePlayer({ game }: { game: Game }) {
       setStatus("error");
     }
   };
-
   const restart = () => {
     setScore(0);
     setLives(LIVES);
@@ -148,6 +148,7 @@ export function GamePlayer({ game }: { game: Game }) {
           {entry ? (
             <GameCanvas
               engine={entry}
+              skin={skin}
               onEngine={handleEngine}
               onStats={handleStats}
               onGameOver={handleGameOver}
@@ -181,6 +182,7 @@ export function GamePlayer({ game }: { game: Game }) {
       </div>
       {entry && (
         <>
+          {entry.skins && <SkinPicker skin={skin} onChange={setSkin} />}
           <ControlsLegend controls={entry.controls} />
           <TouchControls
             controls={entry.controls}
@@ -199,7 +201,12 @@ export function GamePlayer({ game }: { game: Game }) {
                 <input
                   value={name}
                   onChange={(e) =>
-                    setName(e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, "").slice(0, 10))
+                    setName(
+                      e.target.value
+                        .toUpperCase()
+                        .replace(/[^A-Z0-9_]/g, "")
+                        .slice(0, 10),
+                    )
                   }
                   disabled={status === "saving"}
                   placeholder="TUS INICIALES"
@@ -219,10 +226,15 @@ export function GamePlayer({ game }: { game: Game }) {
                 </button>
               </div>
             ) : (
-              <div className="toast-saved" role="status">▸ PUNTUACIÓN GUARDADA_</div>
+              <div className="toast-saved" role="status">
+                ▸ PUNTUACIÓN GUARDADA_
+              </div>
             )}
             {status === "error" && (
-              <div role="alert" className="mono mt-2 text-center text-[11px] tracking-[0.12em] text-magenta">
+              <div
+                role="alert"
+                className="mono mt-2 text-center text-[11px] tracking-[0.12em] text-magenta"
+              >
                 ERROR AL GUARDAR · TU PUNTUACIÓN SE CONSERVA, PULSA REINTENTAR
               </div>
             )}

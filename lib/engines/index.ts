@@ -9,6 +9,7 @@ import type { EngineEntry } from "./types";
 export const ENGINES: Partial<Record<string, EngineEntry>> = {
   asteroides: {
     create: createAsteroidsGame,
+    skins: true,
     controls: [
       { label: "◀", code: "ArrowLeft", legend: "←" },
       { label: "▶", code: "ArrowRight", legend: "→ ROTAR" },

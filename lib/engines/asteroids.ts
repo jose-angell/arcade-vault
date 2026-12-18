@@ -1,3 +1,6 @@
+import { ASTEROIDS_SKINS } from "./asteroids-skins";
+import { DEFAULT_SKIN } from "./skins";
+import type { SkinId } from "./skins";
 import type { EngineCallbacks, GameEngine } from "./types";
 // Port fiel de resources/02-asteroids/game.js. Sin globales: todo el estado
 // vive dentro de cada instancia creada por createAsteroidsGame.
@@ -18,10 +21,44 @@ const dist = (a: { x: number; y: number }, b: { x: number; y: number }) =>
 const rand = (min: number, max: number) => min + Math.random() * (max - min);
 const randInt = (min: number, max: number) => Math.floor(rand(min, max + 1));
 type GameState = "playing" | "dead" | "gameover";
-export function createAsteroidsGame(canvas: HTMLCanvasElement, cb: EngineCallbacks): GameEngine {
+export function createAsteroidsGame(
+  canvas: HTMLCanvasElement,
+  cb: EngineCallbacks,
+  skin: SkinId = DEFAULT_SKIN,
+): GameEngine {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas 2D no disponible");
   const g: CanvasRenderingContext2D = ctx;
+  // ── Skin ──────────────────────────────────────────────────────────────────
+  // Solo colores: setSkin cambia `pal` en caliente sin tocar el estado.
+  let pal = ASTEROIDS_SKINS[skin];
+  function glow(color: string) {
+    if (pal.glow <= 0) return;
+    g.shadowColor = color;
+    g.shadowBlur = pal.glow;
+  }
+  function noGlow() {
+    g.shadowBlur = 0;
+  }
+  let scanPattern: CanvasPattern | null = null;
+  let scanColor: string | null = null;
+  function drawScanlines() {
+    if (!pal.scanlines) return;
+    if (!scanPattern || scanColor !== pal.scanlines) {
+      const tile = document.createElement("canvas");
+      tile.width = 1;
+      tile.height = 3;
+      const tg = tile.getContext("2d");
+      if (!tg) return;
+      tg.fillStyle = pal.scanlines;
+      tg.fillRect(0, 2, 1, 1);
+      scanPattern = g.createPattern(tile, "repeat");
+      scanColor = pal.scanlines;
+    }
+    if (!scanPattern) return;
+    g.fillStyle = scanPattern;
+    g.fillRect(0, 0, W, H);
+  }
   // ── Input ─────────────────────────────────────────────────────────────────
   const keys: Record<string, boolean> = {};
   const justPressed: Record<string, boolean> = {};
@@ -80,10 +117,12 @@ export function createAsteroidsGame(canvas: HTMLCanvasElement, cb: EngineCallbac
       if (this.ttl <= 0) this.dead = true;
     }
     draw() {
-      g.fillStyle = "#fff";
+      g.fillStyle = pal.bullet;
+      glow(pal.bullet);
       g.beginPath();
       g.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
       g.fill();
+      noGlow();
     }
   }
   // ── Asteroid ──────────────────────────────────────────────────────────────
@@ -133,7 +172,8 @@ export function createAsteroidsGame(canvas: HTMLCanvasElement, cb: EngineCallbac
       g.save();
       g.translate(this.x, this.y);
       g.rotate(this.rot);
-      g.strokeStyle = "#fff";
+      g.strokeStyle = pal.asteroid;
+      glow(pal.asteroid);
       g.lineWidth = 1.5;
       g.lineJoin = "round";
       g.beginPath();
@@ -173,12 +213,13 @@ export function createAsteroidsGame(canvas: HTMLCanvasElement, cb: EngineCallbac
       g.save();
       g.translate(this.x, this.y);
       g.rotate(Math.PI / 4);
-      g.strokeStyle = "#0ff";
+      g.strokeStyle = pal.powerUp;
+      glow(pal.powerUp);
       g.lineWidth = 2;
       const r = this.radius * pulse;
       g.strokeRect(-r, -r, r * 2, r * 2);
       g.restore();
-      g.fillStyle = "#0ff";
+      g.fillStyle = pal.powerUp;
       g.font = "bold 12px monospace";
       g.textAlign = "center";
       g.textBaseline = "middle";
@@ -252,7 +293,8 @@ export function createAsteroidsGame(canvas: HTMLCanvasElement, cb: EngineCallbac
       g.save();
       g.translate(this.x, this.y);
       g.rotate(this.angle);
-      g.strokeStyle = "#fff";
+      g.strokeStyle = pal.ship;
+      glow(pal.ship);
       g.lineWidth = 1.5;
       g.lineJoin = "round";
       // Silueta clásica: triángulo con muesca trasera
@@ -269,7 +311,8 @@ export function createAsteroidsGame(canvas: HTMLCanvasElement, cb: EngineCallbac
         g.moveTo(-8, -4);
         g.lineTo(-8 - rand(6, 14), 0);
         g.lineTo(-8, 4);
-        g.strokeStyle = "rgba(255, 130, 0, 0.85)";
+        g.strokeStyle = pal.thrust;
+        glow(pal.thrust);
         g.stroke();
       }
       g.restore();
@@ -302,7 +345,8 @@ export function createAsteroidsGame(canvas: HTMLCanvasElement, cb: EngineCallbac
     }
     draw() {
       const alpha = this.ttl / this.life;
-      g.strokeStyle = `rgba(255,255,255,${alpha.toFixed(2)})`;
+      // Sin brillo a propósito: son muchas y el shadowBlur por partícula es caro.
+      g.strokeStyle = `rgba(${pal.particleRgb},${alpha.toFixed(2)})`;
       g.lineWidth = 1;
       g.beginPath();
       g.moveTo(this.x, this.y);
@@ -472,7 +516,7 @@ export function createAsteroidsGame(canvas: HTMLCanvasElement, cb: EngineCallbac
     g.save();
     g.translate(x, y);
     g.rotate(-Math.PI / 2);
-    g.strokeStyle = "#fff";
+    g.strokeStyle = pal.life;
     g.lineWidth = 1.2;
     g.lineJoin = "round";
     g.beginPath();
@@ -485,7 +529,7 @@ export function createAsteroidsGame(canvas: HTMLCanvasElement, cb: EngineCallbac
     g.restore();
   }
   function drawHUD() {
-    g.fillStyle = "#fff";
+    g.fillStyle = pal.hudText;
     g.font = "15px monospace";
     g.textBaseline = "alphabetic";
     g.textAlign = "left";
@@ -495,19 +539,21 @@ export function createAsteroidsGame(canvas: HTMLCanvasElement, cb: EngineCallbac
     for (let i = 0; i < lives; i++) drawLifeIcon(W - 16 - i * 22, 18);
     if (ship.tripleShot > 0) {
       g.textAlign = "left";
-      g.fillStyle = "#0ff";
+      g.fillStyle = pal.hudAccent;
       g.fillText(`3x  ${ship.tripleShot.toFixed(1)}s`, 14, 46);
     }
   }
   function drawOverlay(title: string, sub?: string) {
     g.textAlign = "center";
     g.textBaseline = "alphabetic";
-    g.fillStyle = "#fff";
+    g.fillStyle = pal.overlayTitle;
     g.font = "bold 46px monospace";
+    glow(pal.overlayTitle);
     g.fillText(title, W / 2, H / 2 - 18);
+    noGlow();
     if (sub) {
       g.font = "18px monospace";
-      g.fillStyle = "rgba(255,255,255,0.65)";
+      g.fillStyle = pal.overlaySub;
       g.fillText(sub, W / 2, H / 2 + 22);
     }
   }
@@ -515,13 +561,15 @@ export function createAsteroidsGame(canvas: HTMLCanvasElement, cb: EngineCallbac
     // Resolución lógica 800×600; el tamaño real del bitmap (× DPR) lo fija el
     // componente, aquí solo se ajusta la escala.
     g.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
-    g.fillStyle = "#000";
+    noGlow();
+    g.fillStyle = pal.bg;
     g.fillRect(0, 0, W, H);
     particles.forEach((p) => p.draw());
     asteroids.forEach((a) => a.draw());
     powerUps.forEach((p) => p.draw());
     bullets.forEach((b) => b.draw());
     ship.draw();
+    drawScanlines();
     drawHUD();
     if (state === "gameover") drawOverlay("GAME OVER", `PUNTAJE: ${score}`);
     else if (paused) drawOverlay("EN PAUSA");
@@ -575,6 +623,9 @@ export function createAsteroidsGame(canvas: HTMLCanvasElement, cb: EngineCallbac
     setKey(code: string, down: boolean) {
       if (paused || state === "gameover") return;
       keyChange(code, down);
+    },
+    setSkin(next: SkinId) {
+      pal = ASTEROIDS_SKINS[next];
     },
     destroy() {
       destroyed = true;
